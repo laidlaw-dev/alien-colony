@@ -73,7 +73,8 @@ At the end of each session:
 4. Commit completed, verified work.
 5. Record incomplete work and outstanding problems.
 6. Identify the recommended next task.
-7. Do not depend on conversational history for essential project knowledge.
+7. Push the current working branch to `origin`.
+8. Do not depend on conversational history for essential project knowledge.
 
 ## Decision-making authority
 
@@ -86,6 +87,8 @@ Document significant assumptions.
 Do not introduce major new game mechanics without approval.
 
 Do not modify files outside this project, install system-wide dependencies, publish code, or perform destructive Git operations without explicit approval.
+
+Exception: pushing working branches to `origin` at each checkpoint is approved. This does not cover pushing to `master`, merging into it, or force-pushing.
 
 ## Initial objective
 
