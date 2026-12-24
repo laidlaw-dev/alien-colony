@@ -1,0 +1,188 @@
+import { buildingById, committed, freeBeds, jobAt, storageLimit, totalFreeBeds } from '../sim/buildings.ts';
+import {
+  BUILDINGS, IMMIGRATION, MINUTES_PER_DAY, MINUTES_PER_HOUR, WAGE_LIMITS,
+} from '../sim/config.ts';
+import { averageHappiness, immigrationBlockers } from '../sim/immigration.ts';
+import {
+  BUILDING_TYPES, OCCUPATIONS, RESOURCES,
+  type BuildingType, type Colonist, type ColonyState, type Occupation, type Plan,
+} from '../sim/types.ts';
+import type { Selection } from '../render/mapView.ts';
+import { el } from './dom.ts';
+
+export const SPEEDS = [0, 1, 3, 10] as const;
+
+export interface HudHandlers {
+  onSpeed(speed: number): void;
+  onTool(type: BuildingType | null): void;
+  onWage(occupation: Occupation, wage: number): void;
+  onCancelSite(id: number): void;
+}
+
+export interface HudView {
+  speed: number;
+  tool: BuildingType | null;
+  selection: Selection;
+  message: string;
+}
+
+const LABEL: Record<Occupation, string> = {
+  technician: 'Technician', farmer: 'Farmer', miner: 'Miner', builder: 'Builder',
+};
+
+function clock(minute: number): string {
+  const inDay = minute % MINUTES_PER_DAY;
+  const hh = String(Math.floor(inDay / MINUTES_PER_HOUR)).padStart(2, '0');
+  const mm = String(inDay % MINUTES_PER_HOUR).padStart(2, '0');
+  return `Day ${Math.floor(minute / MINUTES_PER_DAY) + 1}, ${hh}:${mm}`;
+}
+
+/** The DOM interface. Controls are built once; only readouts are refreshed. */
+export class Hud {
+  private readonly stats = el('div', { className: 'stats' });
+  private readonly speedButtons: HTMLButtonElement[];
+  private readonly tools = new Map<BuildingType, HTMLButtonElement>();
+  private readonly wageRows = new Map<Occupation, { value: HTMLElement; staff: HTMLElement }>();
+  private readonly message = el('p', { id: 'message', role: 'status' });
+  private readonly inspector = el('div', { id: 'inspector' });
+  private readonly cancel: HTMLButtonElement;
+  private readonly migration = el('p', { id: 'migration' });
+  private readonly flows = el('table');
+  private readonly logList = el('ul', { id: 'log' });
+  private readonly state: ColonyState;
+
+  constructor(topbar: HTMLElement, panel: HTMLElement, state: ColonyState, handlers: HudHandlers) {
+    this.state = state;
+    this.speedButtons = SPEEDS.map((n) =>
+      el('button', { textContent: n ? `${n}×` : 'Pause', onclick: () => handlers.onSpeed(n) }));
+    topbar.append(this.stats, el('div', { className: 'speeds' }, ...this.speedButtons));
+
+    for (const type of BUILDING_TYPES) {
+      const spec = BUILDINGS[type];
+      const button = el('button', {
+        onclick: () => handlers.onTool(button.getAttribute('aria-pressed') === 'true' ? null : type),
+      }, spec.label, el('small', { textContent: `${spec.minerals} minerals, ${spec.labour}h labour` }));
+      this.tools.set(type, button);
+    }
+
+    const wages = OCCUPATIONS.map((o) => {
+      const value = el('span');
+      const staff = el('small', { className: 'muted' });
+      const slider = el('input', {
+        type: 'range', min: String(WAGE_LIMITS.min), max: String(WAGE_LIMITS.max), step: '0.5',
+        value: String(state.wages[o]), ariaLabel: `${LABEL[o]} wage`,
+        oninput: () => handlers.onWage(o, Number(slider.value)),
+      });
+      this.wageRows.set(o, { value, staff });
+      return el('div', { className: 'wage' }, LABEL[o], slider, value, staff);
+    });
+
+    this.cancel = el('button', {
+      textContent: 'Cancel construction',
+      onclick: () => handlers.onCancelSite(Number(this.cancel.value)),
+    });
+
+    panel.append(
+      el('h2', { textContent: 'Designate building' }),
+      el('div', { className: 'build' }, ...this.tools.values()), this.message,
+      el('h2', { textContent: 'Wages offered' }), ...wages,
+      el('h2', { textContent: 'Selected' }), this.inspector, this.cancel,
+      el('h2', { textContent: 'Immigration' }), this.migration,
+      el('h2', { textContent: 'Resource flow' }), this.flows,
+      el('h2', { textContent: 'Events' }), this.logList,
+    );
+  }
+
+  refresh(view: HudView): void {
+    const s = this.state;
+    const n = s.colonists.length;
+    const stat = (label: string, value: string, low = false, note = '') =>
+      el('span', { className: low ? 'stat low' : 'stat' }, `${label} `, el('b', { textContent: value }),
+        el('small', { textContent: note }));
+    this.stats.replaceChildren(
+      el('b', { id: 'clock', textContent: clock(s.minute) }),
+      stat('Treasury', s.treasury.toFixed(0), s.treasury < 300),
+      stat('Oxygen', s.stock.oxygen.toFixed(0), s.stock.oxygen < n * 12, ` / ${storageLimit(s, 'oxygen')}`),
+      stat('Food', s.stock.food.toFixed(0), s.stock.food < n, ` / ${storageLimit(s, 'food')}`),
+      stat('Minerals', s.stock.minerals.toFixed(0), false, ` / ${storageLimit(s, 'minerals')}`),
+      stat('Colonists', String(n), false, ` (${totalFreeBeds(s)} free beds)`),
+      stat('Happiness', averageHappiness(s).toFixed(0), averageHappiness(s) < IMMIGRATION.minHappiness),
+    );
+    SPEEDS.forEach((speed, i) => this.speedButtons[i]!.setAttribute('aria-pressed', String(speed === view.speed)));
+    for (const [type, button] of this.tools) button.setAttribute('aria-pressed', String(type === view.tool));
+    this.message.textContent = view.message;
+
+    for (const [o, row] of this.wageRows) {
+      let filled = 0;
+      let slots = 0;
+      for (const b of s.buildings) {
+        const job = jobAt(s, b);
+        if (job?.occupation !== o) continue;
+        slots += job.slots;
+        filled += committed(s, b.id, 'work');
+      }
+      row.value.textContent = `${s.wages[o].toFixed(1)} cr/h`;
+      row.staff.textContent = slots ? `${filled}/${slots} jobs` : 'no jobs';
+    }
+
+    this.inspector.replaceChildren(...this.describe(view.selection).map((textContent) => el('p', { textContent })));
+    const site = view.selection?.kind === 'building' ? buildingById(s, view.selection.id) : undefined;
+    this.cancel.hidden = !site || site.status === 'active';
+    this.cancel.value = String(site?.id ?? '');
+
+    const blockers = immigrationBlockers(s);
+    this.migration.textContent = blockers.length
+      ? `Held back by: ${blockers.join(', ')}.`
+      : `Attractive: one arrival every ${IMMIGRATION.intervalHours} hours.`;
+
+    const row = (cell: 'td' | 'th', ...cells: string[]) =>
+      el('tr', {}, ...cells.map((textContent) => el(cell, { textContent })));
+    this.flows.replaceChildren(
+      row('th', 'Made / used', 'Today', 'Yesterday'),
+      ...RESOURCES.map((r) => row('td', r,
+        `${s.today[r].produced.toFixed(0)} / ${s.today[r].used.toFixed(0)}`,
+        `${s.yesterday[r].produced.toFixed(0)} / ${s.yesterday[r].used.toFixed(0)}`)),
+    );
+    this.logList.replaceChildren(
+      ...s.log.slice(-12).reverse().map((e) => el('li', { textContent: `${clock(e.minute)}: ${e.text}` })));
+  }
+
+  private describe(selection: Selection): string[] {
+    const s = this.state;
+    if (selection?.kind === 'colonist') {
+      const c = s.colonists.find((o) => o.id === selection.id);
+      if (c) return this.describeColonist(c);
+    }
+    const b = selection?.kind === 'building' ? buildingById(s, selection.id) : undefined;
+    if (!b) return ['Click a colonist or building on the map.'];
+
+    const spec = BUILDINGS[b.type];
+    const lines: string[] = [spec.label];
+    const job = jobAt(s, b);
+    if (b.status === 'awaiting') lines.push(`Waiting for ${spec.minerals} minerals.`);
+    if (b.status === 'building') lines.push(`Under construction: ${b.labourDone.toFixed(1)} of ${spec.labour} labour hours.`);
+    if (job) lines.push(`${LABEL[job.occupation]} jobs filled: ${committed(s, b.id, 'work')} of ${job.slots}.`);
+    if (b.status === 'active') {
+      if (spec.industry && !job) lines.push('Not hiring: storage is full.');
+      if (b.type === 'mine') lines.push(`Ore coverage: ${b.yield * 100}%.`);
+      if (b.type === 'habitat') lines.push(`Beds free: ${freeBeds(s, b)} of ${spec.capacity}.`);
+      if (b.type === 'entertainment') lines.push(`Visitors: ${committed(s, b.id, 'play')} of ${spec.capacity}.`);
+    }
+    return lines;
+  }
+
+  private describeColonist(c: Colonist): string[] {
+    const name = (p: Plan) => {
+      const b = buildingById(this.state, p.buildingId);
+      const place = b ? BUILDINGS[b.type].label.toLowerCase() : 'open ground';
+      return `${p.kind} at ${place}${p.survival ? ' (to end the shortage)' : ''}`;
+    };
+    return [
+      c.name + (c.homeId === null ? ' (homeless)' : ''),
+      `Energy ${c.energy.toFixed(0)}, leisure ${c.leisure.toFixed(0)}, happiness ${c.happiness.toFixed(0)}, ${c.credits.toFixed(0)} credits`,
+      c.plan ? `${c.phase === 'travel' ? 'Travelling to' : 'Now:'} ${name(c.plan)}` : 'Deciding what to do',
+      ...(c.considered.length ? ['Options weighed at last decision (benefit per hour):'] : []),
+      ...c.considered.map((p) => `${p.score.toFixed(1)}  ${name(p)}`),
+    ];
+  }
+}

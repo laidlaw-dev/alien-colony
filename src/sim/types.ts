@@ -1,0 +1,81 @@
+export type Resource = 'oxygen' | 'food' | 'minerals';
+export type Occupation = 'technician' | 'farmer' | 'miner' | 'builder';
+export type BuildingType = 'habitat' | 'oxygen' | 'mine' | 'farm' | 'entertainment';
+
+export const RESOURCES: readonly Resource[] = ['oxygen', 'food', 'minerals'];
+export const OCCUPATIONS: readonly Occupation[] = ['technician', 'farmer', 'miner', 'builder'];
+export const BUILDING_TYPES: readonly BuildingType[] = ['habitat', 'farm', 'oxygen', 'mine', 'entertainment'];
+
+export interface Vec {
+  x: number;
+  y: number;
+}
+
+export interface Building {
+  id: number;
+  type: BuildingType;
+  /** Top-left tile. */
+  x: number;
+  y: number;
+  /** awaiting = designated but minerals not yet allocated. */
+  status: 'awaiting' | 'building' | 'active';
+  labourDone: number;
+  /** Output multiplier from terrain (ore coverage for mines, otherwise 1). */
+  yield: number;
+}
+
+export type ActionKind = 'work' | 'eat' | 'play' | 'rest';
+
+export interface Plan {
+  kind: ActionKind;
+  /** null only for homeless colonists resting where they stand. */
+  buildingId: number | null;
+  /** Estimated net benefit per hour; kept so the UI can explain choices. */
+  score: number;
+  /** Working to end a shortage: carries on even if the treasury cannot pay. */
+  survival?: boolean;
+}
+
+export interface Colonist {
+  id: number;
+  name: string;
+  x: number;
+  y: number;
+  energy: number;
+  leisure: number;
+  happiness: number;
+  credits: number;
+  homeId: number | null;
+  /** Personal multiplier on how much credits are valued. */
+  ambition: number;
+  plan: Plan | null;
+  phase: 'travel' | 'act';
+  minutesLeft: number;
+  /** Alternatives weighed at the last decision, best first. */
+  considered: Plan[];
+}
+
+export type Flows = Record<Resource, { produced: number; used: number }>;
+
+export interface LogEntry {
+  minute: number;
+  text: string;
+}
+
+/** Plain JSON data: the entire simulation can be serialised as is. */
+export interface ColonyState {
+  minute: number;
+  rng: number;
+  nextId: number;
+  treasury: number;
+  stock: Record<Resource, number>;
+  wages: Record<Occupation, number>;
+  /** Tile indices (y * width + x) containing ore. */
+  ore: number[];
+  buildings: Building[];
+  colonists: Colonist[];
+  suffocating: boolean;
+  today: Flows;
+  yesterday: Flows;
+  log: LogEntry[];
+}

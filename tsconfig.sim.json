@@ -1,0 +1,7 @@
+{
+  // Compiles the simulation without DOM or Node types, so it cannot
+  // depend on the browser, on timers or on the renderer.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2022"], "types": [] },
+  "include": ["src/sim"]
+}

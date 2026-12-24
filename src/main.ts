@@ -1,0 +1,70 @@
+import './style.css';
+import { MapView } from './render/mapView.ts';
+import { BUILDINGS } from './sim/config.ts';
+import { cancelSite, createColony, placeBuilding, setWage, step } from './sim/simulation.ts';
+import { Hud, type HudView } from './ui/hud.ts';
+
+/** Simulated minutes per real second at 1x speed. */
+const MINUTES_PER_SECOND = 10;
+/** Long frames (e.g. a hidden tab) are truncated rather than caught up. */
+const MAX_FRAME_SECONDS = 0.25;
+const HUD_INTERVAL = 0.2;
+
+async function start(): Promise<void> {
+  const param = new URLSearchParams(location.search).get('seed');
+  const seed = param !== null && Number.isFinite(Number(param)) ? Number(param) : Date.now();
+  const state = createColony(seed);
+  const view: HudView = { speed: 1, tool: null, selection: null, message: '' };
+
+  const selectTool = (tool: HudView['tool']) => {
+    view.tool = tool;
+    map.placing = tool;
+    view.message = tool ? `Click the map to place: ${BUILDINGS[tool].label}. Esc to stop.` : '';
+    hud.refresh(view);
+  };
+
+  const map = await MapView.create(document.querySelector<HTMLElement>('#map')!, state, {
+    onPlace(x, y) {
+      const result = placeBuilding(state, view.tool!, x, y);
+      if (result.ok) selectTool(null);
+      else view.message = result.reason;
+      hud.refresh(view);
+    },
+    onSelect(selection) {
+      view.selection = selection;
+      map.selection = selection;
+      hud.refresh(view);
+    },
+  });
+  const hud = new Hud(document.querySelector<HTMLElement>('#topbar')!, document.querySelector<HTMLElement>('#panel')!, state, {
+    onSpeed(speed) { view.speed = speed; hud.refresh(view); },
+    onTool: selectTool,
+    onWage(occupation, wage) { setWage(state, occupation, wage); hud.refresh(view); },
+    onCancelSite(id) { cancelSite(state, id); hud.refresh(view); },
+  });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') selectTool(null); });
+  hud.refresh(view);
+
+  let last = performance.now();
+  let owed = 0;
+  let sinceHud = 0;
+  const frame = (now: number) => {
+    const seconds = Math.min(MAX_FRAME_SECONDS, (now - last) / 1000);
+    last = now;
+    owed += seconds * MINUTES_PER_SECOND * view.speed;
+    for (; owed >= 1; owed--) step(state);
+    sinceHud += seconds;
+    if (sinceHud >= HUD_INTERVAL) {
+      sinceHud = 0;
+      hud.refresh(view);
+    }
+    map.render(seconds);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+start().catch((error: unknown) => {
+  console.error(error);
+  document.querySelector('#map')!.textContent = `The game could not start: ${String(error)}`;
+});
