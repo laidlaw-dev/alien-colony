@@ -1,8 +1,9 @@
-import { buildingById, committed, freeBeds, jobAt, storageLimit, totalFreeBeds } from '../sim/buildings.ts';
+import { buildingById, committed, freeBeds, jobAt, jobs, storageLimit, totalFreeBeds } from '../sim/buildings.ts';
 import {
-  BUILDINGS, IMMIGRATION, MINUTES_PER_DAY, MINUTES_PER_HOUR, WAGE_LIMITS,
+  BUILDINGS, IMMIGRATION, MINUTES_PER_DAY, MINUTES_PER_HOUR, ROADS, WAGE_LIMITS,
 } from '../sim/config.ts';
 import { averageHappiness, immigrationBlockers } from '../sim/immigration.ts';
+import { roadBlocker } from '../sim/roads.ts';
 import {
   BUILDING_TYPES, OCCUPATIONS, RESOURCES,
   type BuildingType, type Colonist, type ColonyState, type Occupation, type Plan,
@@ -17,12 +18,14 @@ export interface HudHandlers {
   onTool(type: BuildingType | null): void;
   onWage(occupation: Occupation, wage: number): void;
   onCancelSite(id: number): void;
+  onTraffic(show: boolean): void;
 }
 
 export interface HudView {
   speed: number;
   tool: BuildingType | null;
   selection: Selection;
+  traffic: boolean;
   message: string;
 }
 
@@ -46,6 +49,8 @@ export class Hud {
   private readonly message = el('p', { id: 'message', role: 'status' });
   private readonly inspector = el('div', { id: 'inspector' });
   private readonly cancel: HTMLButtonElement;
+  private readonly roads = el('p', { id: 'roads' });
+  private readonly traffic: HTMLButtonElement;
   private readonly migration = el('p', { id: 'migration' });
   private readonly flows = el('table');
   private readonly logList = el('ul', { id: 'log' });
@@ -82,11 +87,17 @@ export class Hud {
       onclick: () => handlers.onCancelSite(Number(this.cancel.value)),
     });
 
+    this.traffic = el('button', {
+      textContent: 'Show traffic',
+      onclick: () => handlers.onTraffic(this.traffic.getAttribute('aria-pressed') !== 'true'),
+    });
+
     panel.append(
       el('h2', { textContent: 'Designate building' }),
       el('div', { className: 'build' }, ...this.tools.values()), this.message,
       el('h2', { textContent: 'Wages offered' }), ...wages,
       el('h2', { textContent: 'Selected' }), this.inspector, this.cancel,
+      el('h2', { textContent: 'Roads' }), this.roads, this.traffic,
       el('h2', { textContent: 'Immigration' }), this.migration,
       el('h2', { textContent: 'Resource flow' }), this.flows,
       el('h2', { textContent: 'Events' }), this.logList,
@@ -115,11 +126,10 @@ export class Hud {
     for (const [o, row] of this.wageRows) {
       let filled = 0;
       let slots = 0;
-      for (const b of s.buildings) {
-        const job = jobAt(s, b);
-        if (job?.occupation !== o) continue;
+      for (const job of jobs(s)) {
+        if (job.occupation !== o) continue;
         slots += job.slots;
-        filled += committed(s, b.id, 'work');
+        filled += committed(s, job.placeId, 'work');
       }
       row.value.textContent = `${s.wages[o].toFixed(1)} cr/h`;
       row.staff.textContent = slots ? `${filled}/${slots} jobs` : 'no jobs';
@@ -129,6 +139,13 @@ export class Hud {
     const site = view.selection?.kind === 'building' ? buildingById(s, view.selection.id) : undefined;
     this.cancel.hidden = !site || site.status === 'active';
     this.cancel.value = String(site?.id ?? '');
+
+    const works = s.roadworks;
+    const blocker = roadBlocker(s);
+    this.roads.textContent = `${s.roads.length} tiles paved. ` + (works
+      ? `Roadworks: ${works.tiles.length} to go, ${committed(s, works.id, 'work')} of ${ROADS.slots} builders.`
+      : blocker ? `No roadworks: ${blocker}.` : 'Roadworks will start at midnight.');
+    this.traffic.setAttribute('aria-pressed', String(view.traffic));
 
     const blockers = immigrationBlockers(s);
     this.migration.textContent = blockers.length
@@ -173,8 +190,9 @@ export class Hud {
 
   private describeColonist(c: Colonist): string[] {
     const name = (p: Plan) => {
-      const b = buildingById(this.state, p.buildingId);
-      const place = b ? BUILDINGS[b.type].label.toLowerCase() : 'open ground';
+      const b = buildingById(this.state, p.placeId);
+      const place = b ? BUILDINGS[b.type].label.toLowerCase()
+        : p.kind === 'work' ? 'roadworks' : 'open ground';
       return `${p.kind} at ${place}${p.survival ? ' (to end the shortage)' : ''}`;
     };
     return [

@@ -14,7 +14,7 @@ async function start(): Promise<void> {
   const param = new URLSearchParams(location.search).get('seed');
   const seed = param !== null && Number.isFinite(Number(param)) ? Number(param) : Date.now();
   const state = createColony(seed);
-  const view: HudView = { speed: 1, tool: null, selection: null, message: '' };
+  const view: HudView = { speed: 1, tool: null, selection: null, traffic: false, message: '' };
 
   const selectTool = (tool: HudView['tool']) => {
     view.tool = tool;
@@ -40,6 +40,7 @@ async function start(): Promise<void> {
     onSpeed(speed) { view.speed = speed; hud.refresh(view); },
     onTool: selectTool,
     onWage(occupation, wage) { setWage(state, occupation, wage); hud.refresh(view); },
+    onTraffic(show) { view.traffic = show; map.showTraffic = show; hud.refresh(view); },
     onCancelSite(id) { cancelSite(state, id); hud.refresh(view); },
   });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') selectTool(null); });

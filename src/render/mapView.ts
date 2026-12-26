@@ -1,6 +1,7 @@
 import { Application, Container, Graphics, Text } from 'pixi.js';
 import { canPlace } from '../sim/buildings.ts';
-import { BUILDINGS, BUILDING_SIZE, MAP } from '../sim/config.ts';
+import { BUILDINGS, BUILDING_SIZE, MAP, ROADS } from '../sim/config.ts';
+import { neighbours, tileCentre } from '../sim/paths.ts';
 import type { Building, BuildingType, ColonyState } from '../sim/types.ts';
 
 const TILE = 24;
@@ -22,8 +23,11 @@ export interface MapHandlers {
 export class MapView {
   placing: BuildingType | null = null;
   selection: Selection = null;
+  showTraffic = false;
 
   private readonly world = new Container();
+  private readonly roads = new Graphics();
+  private readonly traffic = new Graphics();
   private readonly buildingLayer = new Container();
   private readonly labels = new Map<number, Text>();
   private readonly buildingShapes = new Graphics();
@@ -40,7 +44,7 @@ export class MapView {
     this.state = state;
     this.handlers = handlers;
     this.buildingLayer.addChild(this.buildingShapes);
-    this.world.addChild(this.drawGround(), this.buildingLayer, this.people, this.ghost);
+    this.world.addChild(this.drawGround(), this.roads, this.traffic, this.buildingLayer, this.people, this.ghost);
     app.stage.addChild(this.world);
     this.listen();
   }
@@ -111,10 +115,42 @@ export class MapView {
     this.world.scale.set(scale);
     this.world.position.set((width - MAP.width * TILE * scale) / 2, (height - MAP.height * TILE * scale) / 2);
 
+    this.drawRoads();
+    this.drawTraffic();
     this.drawBuildings();
     this.drawPeople(seconds);
     this.drawGhost();
     this.app.render();
+  }
+
+  private drawRoads(): void {
+    const g = this.roads.clear();
+    const paved = new Set(this.state.roads);
+    const at = (i: number) => ({ x: tileCentre(i).x * TILE, y: tileCentre(i).y * TILE });
+    for (const i of paved) {
+      const from = at(i);
+      for (const n of neighbours(i)) {
+        if (n < i || !paved.has(n)) continue;
+        const to = at(n);
+        g.moveTo(from.x, from.y).lineTo(to.x, to.y).stroke({ width: 11, color: 0xa39a90, cap: 'round' });
+      }
+      g.circle(from.x, from.y, 5.5).fill(0xa39a90);
+    }
+    for (const i of this.state.roadworks?.tiles ?? []) {
+      const p = at(i);
+      g.rect(p.x - 7, p.y - 7, 14, 14).stroke({ width: 2, color: 0xffc07a });
+    }
+  }
+
+  /** Overlay reaching full strength at three times the traffic that justifies a road. */
+  private drawTraffic(): void {
+    const g = this.traffic.clear();
+    if (!this.showTraffic) return;
+    this.state.traffic.forEach((trips, i) => {
+      if (trips < 0.5) return;
+      const alpha = Math.min(0.75, 0.1 + (0.65 * trips) / (ROADS.minTrips * 3));
+      g.rect((i % MAP.width) * TILE, Math.floor(i / MAP.width) * TILE, TILE, TILE).fill({ color: 0x4db5ff, alpha });
+    });
   }
 
   private drawBuildings(): void {

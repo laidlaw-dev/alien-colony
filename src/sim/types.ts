@@ -28,8 +28,8 @@ export type ActionKind = 'work' | 'eat' | 'play' | 'rest';
 
 export interface Plan {
   kind: ActionKind;
-  /** null only for homeless colonists resting where they stand. */
-  buildingId: number | null;
+  /** A building or the roadworks; null only for homeless colonists resting where they stand. */
+  placeId: number | null;
   /** Estimated net benefit per hour; kept so the UI can explain choices. */
   score: number;
   /** Working to end a shortage: carries on even if the treasury cannot pay. */
@@ -51,8 +51,21 @@ export interface Colonist {
   plan: Plan | null;
   phase: 'travel' | 'act';
   minutesLeft: number;
+  /** Tiles still to cross while travelling. */
+  route: number[];
   /** Alternatives weighed at the last decision, best first. */
   considered: Plan[];
+}
+
+/** A stretch of road under construction. */
+export interface Roadworks {
+  id: number;
+  /** Tile where builders gather. */
+  anchor: number;
+  /** Tiles still to pave, in order. Their minerals are already paid. */
+  tiles: number[];
+  /** Fraction of the first remaining tile that is done. */
+  progress: number;
 }
 
 export type Flows = Record<Resource, { produced: number; used: number }>;
@@ -73,6 +86,13 @@ export interface ColonyState {
   /** Tile indices (y * width + x) containing ore. */
   ore: number[];
   buildings: Building[];
+  /** Paved tile indices. */
+  roads: number[];
+  roadworks: Roadworks | null;
+  /** Recent trips per day across each tile. */
+  traffic: number[];
+  /** Raised whenever buildings or roads change, to refresh derived path data. */
+  terrainVersion: number;
   colonists: Colonist[];
   suffocating: boolean;
   today: Flows;

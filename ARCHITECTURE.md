@@ -24,14 +24,17 @@ changes it only through the commands in `simulation.ts`: `placeBuilding`, `cance
 second; speed changes the number of steps, never their size.
 
 Order within a step: allocate minerals to sites, breathe, update each colonist,
-complete construction, immigration (every 12 h), roll daily flow totals.
+complete construction and roadworks, fade traffic (hourly), immigration (every 12 h),
+roll daily flow totals and consider new roadworks (midnight).
 
 ## Simulation modules
 
 - `config.ts`: every balance number.
 - `decisions.ts`: scores a colonist's options. **The core of the game.**
 - `colonists.ts`: carries out plans (travel, then act), needs, happiness, housing.
-- `buildings.ts`: placement, jobs, storage, mineral allocation.
+- `buildings.ts`: placement, jobs (`jobs`, `jobFor`, covering roadworks too), storage, mineral allocation.
+- `paths.ts`: travel costs and routes over tiles.
+- `roads.ts`: traffic, road demand, roadworks.
 - `immigration.ts`: conditions and arrivals.
 - `simulation.ts`: colony creation, `step`, player commands.
 
@@ -48,6 +51,18 @@ travel included, and takes the best:
 A plan lasts one 4 h shift, meal, visit or rest. Employment is therefore chosen per
 shift. Jobs count both present and travelling workers, so they cannot be oversubscribed.
 
+## Movement and roads
+
+`paths.ts` computes one Dijkstra cost field per destination, in units of open-ground tiles.
+The same field gives the travel time colonists expect and the route they walk. Fields are
+cached outside the state in a `WeakMap` and rebuilt when `terrainVersion` changes, so
+**any code that changes buildings or roads must raise `terrainVersion`**. A route is fixed
+at departure. Equally short routes are settled in favour of the more trodden one.
+
+Each tile crossed adds to `traffic`, a fading average in trips per day. At midnight the
+busiest unpaved tiles become one stretch of `roadworks`, which offers builder jobs like a
+building site and opens tile by tile. `Plan.placeId` names a building or the roadworks.
+
 ## Economy
 
 Credits are conserved: the treasury pays wages, and colonists pay for food and
@@ -55,6 +70,5 @@ entertainment. Only immigrants bring new credits in.
 
 ## Where planned features attach
 
-- Roads: replace the straight-line `travel` / `travelHours` pair with tile paths.
-- Hauling: move `stock` from the colony to buildings.
+- Hauling: move `stock` from the colony to buildings; carriers can use `findRoute` and will add to `traffic`.
 - Terraforming: scale oxygen use and farm yields through state-level conditions.

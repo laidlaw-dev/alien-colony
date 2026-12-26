@@ -55,7 +55,7 @@ describe('invariants', () => {
       }
       for (const b of s.buildings) {
         const ind = BUILDINGS[b.type].industry;
-        const workers = s.colonists.filter((c) => c.plan?.kind === 'work' && c.plan.buildingId === b.id).length;
+        const workers = s.colonists.filter((c) => c.plan?.kind === 'work' && c.plan.placeId === b.id).length;
         if (b.status === 'active' && workers > (ind?.slots ?? 0)) throw new Error('job oversubscribed');
       }
     });
@@ -83,7 +83,7 @@ describe('colonist decisions', () => {
   it('rests at home when short of leisure', () => {
     const { c, best } = setup();
     c.leisure = 10;
-    expect(best()).toMatchObject({ kind: 'rest', buildingId: c.homeId });
+    expect(best()).toMatchObject({ kind: 'rest', placeId: c.homeId });
   });
 
   it('follows higher wages', () => {
@@ -91,14 +91,14 @@ describe('colonist decisions', () => {
     for (const [occupation, type] of [['miner', 'mine'], ['technician', 'oxygen'], ['farmer', 'farm']] as const) {
       s.wages = { technician: 5, farmer: 5, miner: 5, builder: 5 };
       setWage(s, occupation, 12);
-      expect(best()).toMatchObject({ kind: 'work', buildingId: s.buildings.find((b) => b.type === type)!.id });
+      expect(best()).toMatchObject({ kind: 'work', placeId: s.buildings.find((b) => b.type === type)!.id });
     }
   });
 
   it('prefers the nearer of two equal jobs, so location matters', () => {
     const { s, c } = setup();
     const far = addBuilding(s, 'farm', 32, 20, 'active');
-    const score = (id: number) => evaluateOptions(s, c).find((o) => o.kind === 'work' && o.buildingId === id)!.score;
+    const score = (id: number) => evaluateOptions(s, c).find((o) => o.kind === 'work' && o.placeId === id)!.score;
     const near = s.buildings.find((b) => b.type === 'farm')!;
     expect(score(near.id)).toBeGreaterThan(score(far.id));
   });
@@ -114,7 +114,7 @@ describe('colonist decisions', () => {
   it('works to end a shortage only when personally affected', () => {
     const { s, c } = setup();
     const farm = s.buildings.find((b) => b.type === 'farm')!;
-    const motive = () => evaluateOptions(s, c).find((o) => o.kind === 'work' && o.buildingId === farm.id)!.survival;
+    const motive = () => evaluateOptions(s, c).find((o) => o.kind === 'work' && o.placeId === farm.id)!.survival;
     c.energy = 30;
     expect(motive()).toBe(false);
     s.stock.food = 0;

@@ -1,6 +1,8 @@
-import { buildingById, centre, freeBeds, jobAt, storageLimit } from './buildings.ts';
+import { buildingById, freeBeds, jobFor, storageLimit } from './buildings.ts';
 import { BUILDINGS, COLONIST, MINUTES_PER_HOUR, PRICES } from './config.ts';
 import { evaluateOptions } from './decisions.ts';
+import { findRoute, groundCost, placePoint, tileCentre } from './paths.ts';
+import { buildRoad, recordTrip } from './roads.ts';
 import { random } from './rng.ts';
 import type { Colonist, ColonyState, Plan } from './types.ts';
 
@@ -21,7 +23,7 @@ export function addColonist(s: ColonyState, credits: number, x: number, y: numbe
     id, name: NAMES[index % NAMES.length]! + (round ? ` ${round + 1}` : ''), x, y,
     energy: 60 + random(s) * 30, leisure: 50 + random(s) * 30, happiness: 60,
     credits, homeId: null, ambition: 0.8 + random(s) * 0.4,
-    plan: null, phase: 'act', minutesLeft: 0, considered: [],
+    plan: null, phase: 'act', minutesLeft: 0, route: [], considered: [],
   };
   s.colonists.push(c);
   return c;
@@ -38,13 +40,13 @@ function decide(s: ColonyState, c: Colonist): void {
   c.considered = evaluateOptions(s, c).slice(0, 5);
   c.plan = c.considered[0]!;
   c.phase = 'travel';
+  c.route = c.plan.placeId === null ? [] : findRoute(s, c, c.plan.placeId);
 }
 
 /** Validate and pay for the plan on arrival. Conditions may have changed en route. */
 function begin(s: ColonyState, c: Colonist, plan: Plan): boolean {
-  const b = buildingById(s, plan.buildingId);
-  if (plan.buildingId !== null && !b) return false;
-  if (plan.kind === 'work' && !jobAt(s, b!)) return false;
+  if (plan.placeId !== null && !placePoint(s, plan.placeId)) return false;
+  if (plan.kind === 'work' && !jobFor(s, plan.placeId)) return false;
   if (plan.kind === 'eat') {
     if (s.stock.food < 1 || c.credits < PRICES.meal) return false;
     s.stock.food -= 1;
@@ -63,27 +65,33 @@ function begin(s: ColonyState, c: Colonist, plan: Plan): boolean {
 }
 
 function travel(s: ColonyState, c: Colonist, plan: Plan): void {
-  const b = buildingById(s, plan.buildingId);
-  const to = b ? centre(b) : c;
-  const distance = Math.hypot(to.x - c.x, to.y - c.y);
+  const destination = placePoint(s, plan.placeId) ?? { x: c.x, y: c.y };
   const weak = c.energy < COLONIST.minWorkEnergy ? COLONIST.exhaustedSpeed : 1;
-  const step = COLONIST.tilesPerHour * HOUR * weak;
-  if (distance > step) {
-    c.x += ((to.x - c.x) / distance) * step;
-    c.y += ((to.y - c.y) / distance) * step;
-    c.energy -= COLONIST.energyDrain.travel * HOUR;
-    return;
+  for (let left = 1; ;) {
+    const tile = c.route[0];
+    const to = tile === undefined ? destination : tileCentre(tile);
+    const distance = Math.hypot(to.x - c.x, to.y - c.y);
+    const pace = (COLONIST.tilesPerHour * HOUR * weak) / groundCost(s, c);
+    if (distance > pace * left) {
+      c.x += ((to.x - c.x) / distance) * pace * left;
+      c.y += ((to.y - c.y) / distance) * pace * left;
+      c.energy -= COLONIST.energyDrain.travel * HOUR;
+      return;
+    }
+    left -= distance / pace;
+    c.x = to.x;
+    c.y = to.y;
+    if (tile === undefined) break;
+    c.route.shift();
+    recordTrip(s, tile);
   }
-  c.x = to.x;
-  c.y = to.y;
   if (!begin(s, c, plan)) c.plan = null;
 }
 
 /** One minute of paid labour. Returns false when the job has ended early. */
 function work(s: ColonyState, c: Colonist, plan: Plan): boolean {
-  const b = buildingById(s, plan.buildingId);
-  const job = b && jobAt(s, b);
-  if (!b || !job) return false;
+  const job = jobFor(s, plan.placeId);
+  if (!job) return false;
   const due = s.wages[job.occupation] * HOUR;
   if (!plan.survival && (due <= 0 || s.treasury < due)) return false;
   const pay = Math.min(due, s.treasury);
@@ -91,14 +99,15 @@ function work(s: ColonyState, c: Colonist, plan: Plan): boolean {
   c.credits += pay;
   c.energy -= COLONIST.energyDrain.work * HOUR;
   c.leisure -= COLONIST.leisureDrain.work * HOUR;
-  if (b.status === 'building') {
-    b.labourDone += HOUR;
-    return true;
+  const b = buildingById(s, plan.placeId);
+  if (!b) buildRoad(s, HOUR);
+  else if (b.status === 'building') b.labourDone += HOUR;
+  else {
+    const ind = BUILDINGS[b.type].industry!;
+    const made = Math.min(ind.perWorkerHour * b.yield * HOUR, storageLimit(s, ind.output) - s.stock[ind.output]);
+    s.stock[ind.output] += made;
+    s.today[ind.output].produced += made;
   }
-  const ind = BUILDINGS[b.type].industry!;
-  const made = Math.min(ind.perWorkerHour * b.yield * HOUR, storageLimit(s, ind.output) - s.stock[ind.output]);
-  s.stock[ind.output] += made;
-  s.today[ind.output].produced += made;
   return c.energy > 0;
 }
 

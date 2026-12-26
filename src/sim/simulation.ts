@@ -6,6 +6,7 @@ import {
   BUILDINGS, COLONIST, IMMIGRATION, MAP, MINUTES_PER_DAY, MINUTES_PER_HOUR, START, WAGE_LIMITS,
 } from './config.ts';
 import { tryImmigration } from './immigration.ts';
+import { clearRoads, closeRoadworks, emptyTraffic, fadeTraffic, proposeRoad } from './roads.ts';
 import { random } from './rng.ts';
 import type { BuildingType, ColonyState, Flows, Occupation } from './types.ts';
 
@@ -22,7 +23,7 @@ export function createColony(seed: number): ColonyState {
     minute: 0, rng: seed | 0, nextId: 1, treasury: START.treasury,
     stock: { ...START.stock },
     wages: { technician: START.wage, farmer: START.wage, miner: START.wage, builder: START.wage },
-    ore: [], buildings: [], colonists: [], suffocating: false,
+    ore: [], buildings: [], roads: [], roadworks: null, traffic: emptyTraffic(), terrainVersion: 0, colonists: [], suffocating: false,
     today: emptyFlows(), yesterday: emptyFlows(), log: [],
   };
 
@@ -79,13 +80,19 @@ export function step(s: ColonyState): void {
       log(s, `${BUILDINGS[b.type].label} completed.`);
       // Builders on site or en route were hired for construction, not production.
       for (const c of s.colonists) {
-        if (c.plan?.kind === 'work' && c.plan.buildingId === b.id) c.plan = null;
+        if (c.plan?.kind === 'work' && c.plan.placeId === b.id) c.plan = null;
       }
       assignHomes(s);
     }
   }
 
+  if (s.roadworks?.tiles.length === 0) {
+    closeRoadworks(s);
+    log(s, 'Stretch of road completed.');
+  }
+
   s.minute += 1;
+  if (s.minute % MINUTES_PER_HOUR === 0) fadeTraffic(s);
   if (s.minute % (IMMIGRATION.intervalHours * MINUTES_PER_HOUR) === 0) {
     const name = tryImmigration(s);
     if (name) log(s, `${name} has immigrated.`);
@@ -93,6 +100,8 @@ export function step(s: ColonyState): void {
   if (s.minute % MINUTES_PER_DAY === 0) {
     s.yesterday = s.today;
     s.today = emptyFlows();
+    const tiles = proposeRoad(s);
+    if (tiles) log(s, `Roadworks begun on a busy path (${tiles} ${tiles === 1 ? 'tile' : 'tiles'}).`);
   }
 }
 
@@ -101,6 +110,7 @@ export function step(s: ColonyState): void {
 export function placeBuilding(s: ColonyState, type: BuildingType, x: number, y: number): Result {
   const allowed = canPlace(s, type, x, y);
   if (allowed.ok) {
+    clearRoads(s, x, y);
     addBuilding(s, type, x, y, 'awaiting');
     log(s, `${BUILDINGS[type].label} designated.`);
   }
@@ -118,7 +128,8 @@ export function cancelSite(s: ColonyState, id: number): Result {
     s.today.minerals.used -= refund;
   }
   s.buildings = s.buildings.filter((o) => o !== b);
-  for (const c of s.colonists) if (c.plan?.buildingId === id) c.plan = null;
+  s.terrainVersion += 1;
+  for (const c of s.colonists) if (c.plan?.placeId === id) c.plan = null;
   log(s, `${BUILDINGS[b.type].label} site cancelled.`);
   return { ok: true };
 }

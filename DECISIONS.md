@@ -6,6 +6,8 @@
 2. **DOM for the interface, PixiJS for the map only.** Forms and text are better and more accessible in HTML.
 3. **No UI framework or entity-component system.** Not justified at this size.
 4. **Browser test uses installed Google Chrome**, avoiding a Playwright browser download.
+5. **Cost fields per destination, not A\* per trip.** Every decision compares travel time to every
+   option, so one cached field per place is cheaper and keeps estimates and routes consistent.
 
 ## Game assumptions (not stated in SPEC.md)
 
@@ -19,6 +21,14 @@
 8. **Each colonist has an `ambition` trait** (0.8 to 1.2) scaling the value of credits.
 9. **Newcomers bring 60 credits** and arrive at most every 12 hours.
 10. **Sites receive minerals strictly in the order designated.**
+11. **The colony starts roadworks itself**, from traffic of 8 trips a day. The player has no direct
+    road tool, only the builder wage and where buildings go. The specification says roads "emerge".
+12. **Roads come after the player's projects**: none start while a building awaits minerals, and
+    50 minerals are always left in reserve.
+13. **Roads double travel speed.** Travel costs energy per hour, so they also save energy.
+14. **Buildings may be placed over roads**, which removes the paving. Emergent roads should not block the player.
+15. **Colonists walk around buildings**, but can cut through if enclosed, so nobody is ever trapped.
+16. **Roads do not wear out** when disused.
 
 ## Findings from balance probes
 
@@ -28,3 +38,5 @@
 - **Survival motive.** Without it, wealthy colonists starved beside an idle farm and raising
   wages only delayed it. Colonists now act on shortages that hurt them personally. This is a
   behavioural rule added to meet "attempts to improve their wellbeing", not a player mechanic.
+- **Roads (session 2).** With the standard opening, days 60 to 90, seeds 1 to 3: time travelling fell
+  from 3.72-3.79 to 2.85-2.93 hours per colonist per day. Paving levels off at 15 to 17 tiles.

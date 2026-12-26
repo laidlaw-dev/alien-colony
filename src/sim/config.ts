@@ -82,6 +82,25 @@ export const COLONIST = {
   restEnergy: 5,
 } as const;
 
+export const ROADS = {
+  /** Travel speed on a road relative to open ground. */
+  speed: 2,
+  /** Trips per day at which a tile is worth paving. */
+  minTrips: 8,
+  /** Traffic is averaged over roughly this many days. */
+  memoryDays: 3,
+  /** Per tile. */
+  minerals: 2,
+  labour: 1,
+  /** Longest stretch started at once. */
+  maxStretch: 8,
+  slots: 2,
+  /** Roads never take minerals below this, leaving some for the player's projects. */
+  mineralReserve: 50,
+  /** Reluctance, in tiles, to cut through a building that is not the destination. */
+  throughBuilding: 4,
+} as const;
+
 /** Weights for the utility comparison in decisions.ts. */
 export const UTILITY = {
   hunger: 150,

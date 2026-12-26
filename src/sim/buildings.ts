@@ -1,4 +1,4 @@
-import { BUILDER_SLOTS, BUILDINGS, BUILDING_SIZE, MAP } from './config.ts';
+import { BUILDER_SLOTS, BUILDINGS, BUILDING_SIZE, MAP, ROADS } from './config.ts';
 import type { ActionKind, Building, BuildingType, ColonyState, Occupation, Resource, Vec } from './types.ts';
 
 export type Result = { ok: true } | { ok: false; reason: string };
@@ -45,6 +45,7 @@ export function addBuilding(
     yield: type === 'mine' ? oreCoverage(s, x, y) : 1,
   };
   s.buildings.push(b);
+  s.terrainVersion += 1;
   return b;
 }
 
@@ -58,9 +59,9 @@ export function storageLimit(s: ColonyState, r: Resource): number {
   return total;
 }
 
-/** Colonists who are at, or on their way to, this building for the given purpose. */
-export function committed(s: ColonyState, buildingId: number, kind: ActionKind): number {
-  return s.colonists.filter((c) => c.plan?.kind === kind && c.plan.buildingId === buildingId).length;
+/** Colonists who are at, or on their way to, this place for the given purpose. */
+export function committed(s: ColonyState, placeId: number, kind: ActionKind): number {
+  return s.colonists.filter((c) => c.plan?.kind === kind && c.plan.placeId === placeId).length;
 }
 
 export interface Job {
@@ -86,13 +87,27 @@ export function totalFreeBeds(s: ColonyState): number {
   return s.buildings.reduce((n, b) => n + freeBeds(s, b), 0);
 }
 
-export function openJobs(s: ColonyState): number {
-  let n = 0;
-  for (const b of s.buildings) {
-    const job = jobAt(s, b);
-    if (job) n += Math.max(0, job.slots - committed(s, b.id, 'work'));
+/** The job at one place, whether a building or the roadworks. */
+export function jobFor(s: ColonyState, placeId: number | null): Job | null {
+  if (s.roadworks && s.roadworks.id === placeId) return { occupation: 'builder', slots: ROADS.slots };
+  const b = buildingById(s, placeId);
+  return b ? jobAt(s, b) : null;
+}
+
+/** Every place currently hiring, roadworks included. */
+export function jobs(s: ColonyState): (Job & { placeId: number })[] {
+  const all: (Job & { placeId: number })[] = [];
+  const places = s.buildings.map((b) => b.id);
+  if (s.roadworks) places.push(s.roadworks.id);
+  for (const placeId of places) {
+    const job = jobFor(s, placeId);
+    if (job) all.push({ ...job, placeId });
   }
-  return n;
+  return all;
+}
+
+export function openJobs(s: ColonyState): number {
+  return jobs(s).reduce((n, j) => n + Math.max(0, j.slots - committed(s, j.placeId, 'work')), 0);
 }
 
 /** Give unallocated minerals to waiting sites, oldest designation first. */
