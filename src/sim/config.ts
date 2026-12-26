@@ -49,12 +49,13 @@ export const START = {
   treasury: 3000,
   colonistCredits: 60,
   wage: 5,
+  prices: { meal: 10, entertainment: 8 },
   stock: { oxygen: 350, food: 40, minerals: 80 },
 } as const;
 
 export const WAGE_LIMITS = { min: 0, max: 30 } as const;
 
-export const PRICES = { meal: 10, entertainment: 8 } as const;
+export const PRICE_LIMITS = { min: 0, max: 60 } as const;
 
 export const COLONIST = {
   tilesPerHour: 15,

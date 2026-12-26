@@ -1,9 +1,12 @@
 export type Resource = 'oxygen' | 'food' | 'minerals';
 export type Occupation = 'technician' | 'farmer' | 'miner' | 'builder';
+/** Things colonists buy from the colony. */
+export type Good = 'meal' | 'entertainment';
 export type BuildingType = 'habitat' | 'oxygen' | 'mine' | 'farm' | 'entertainment';
 
 export const RESOURCES: readonly Resource[] = ['oxygen', 'food', 'minerals'];
 export const OCCUPATIONS: readonly Occupation[] = ['technician', 'farmer', 'miner', 'builder'];
+export const GOODS: readonly Good[] = ['meal', 'entertainment'];
 export const BUILDING_TYPES: readonly BuildingType[] = ['habitat', 'farm', 'oxygen', 'mine', 'entertainment'];
 
 export interface Vec {
@@ -70,6 +73,12 @@ export interface Roadworks {
 
 export type Flows = Record<Resource, { produced: number; used: number }>;
 
+/** Credits moving through the treasury in one day. */
+export interface Ledger {
+  sales: Record<Good, number>;
+  wages: number;
+}
+
 export interface LogEntry {
   minute: number;
   text: string;
@@ -83,6 +92,7 @@ export interface ColonyState {
   treasury: number;
   stock: Record<Resource, number>;
   wages: Record<Occupation, number>;
+  prices: Record<Good, number>;
   /** Tile indices (y * width + x) containing ore. */
   ore: number[];
   buildings: Building[];
@@ -97,5 +107,7 @@ export interface ColonyState {
   suffocating: boolean;
   today: Flows;
   yesterday: Flows;
+  ledgerToday: Ledger;
+  ledgerYesterday: Ledger;
   log: LogEntry[];
 }

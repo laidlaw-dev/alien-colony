@@ -1,10 +1,10 @@
 import { buildingById, freeBeds, jobFor, storageLimit } from './buildings.ts';
-import { BUILDINGS, COLONIST, MINUTES_PER_HOUR, PRICES } from './config.ts';
+import { BUILDINGS, COLONIST, MINUTES_PER_HOUR } from './config.ts';
 import { evaluateOptions } from './decisions.ts';
 import { findRoute, groundCost, placePoint, tileCentre } from './paths.ts';
 import { buildRoad, recordTrip } from './roads.ts';
 import { random } from './rng.ts';
-import type { Colonist, ColonyState, Plan } from './types.ts';
+import type { Colonist, ColonyState, Good, Plan } from './types.ts';
 
 const NAMES = ['Ada', 'Bo', 'Chen', 'Dara', 'Eli', 'Femi', 'Gita', 'Hugo', 'Ines', 'Jun', 'Kofi', 'Lena',
   'Milo', 'Nia', 'Omar', 'Pia', 'Quinn', 'Ravi', 'Sana', 'Tomas', 'Uma', 'Vik', 'Wren', 'Yara', 'Zane'];
@@ -43,22 +43,26 @@ function decide(s: ColonyState, c: Colonist): void {
   c.route = c.plan.placeId === null ? [] : findRoute(s, c, c.plan.placeId);
 }
 
+/** Buy at the current price. Returns false if the colonist cannot afford it. */
+function buy(s: ColonyState, c: Colonist, good: Good): boolean {
+  const price = s.prices[good];
+  if (c.credits < price) return false;
+  c.credits -= price;
+  s.treasury += price;
+  s.ledgerToday.sales[good] += price;
+  return true;
+}
+
 /** Validate and pay for the plan on arrival. Conditions may have changed en route. */
 function begin(s: ColonyState, c: Colonist, plan: Plan): boolean {
   if (plan.placeId !== null && !placePoint(s, plan.placeId)) return false;
   if (plan.kind === 'work' && !jobFor(s, plan.placeId)) return false;
   if (plan.kind === 'eat') {
-    if (s.stock.food < 1 || c.credits < PRICES.meal) return false;
+    if (s.stock.food < 1 || !buy(s, c, 'meal')) return false;
     s.stock.food -= 1;
     s.today.food.used += 1;
-    c.credits -= PRICES.meal;
-    s.treasury += PRICES.meal;
   }
-  if (plan.kind === 'play') {
-    if (c.credits < PRICES.entertainment) return false;
-    c.credits -= PRICES.entertainment;
-    s.treasury += PRICES.entertainment;
-  }
+  if (plan.kind === 'play' && !buy(s, c, 'entertainment')) return false;
   c.phase = 'act';
   c.minutesLeft = DURATION[plan.kind] * MINUTES_PER_HOUR;
   return true;
@@ -97,6 +101,7 @@ function work(s: ColonyState, c: Colonist, plan: Plan): boolean {
   const pay = Math.min(due, s.treasury);
   s.treasury -= pay;
   c.credits += pay;
+  s.ledgerToday.wages += pay;
   c.energy -= COLONIST.energyDrain.work * HOUR;
   c.leisure -= COLONIST.leisureDrain.work * HOUR;
   const b = buildingById(s, plan.placeId);

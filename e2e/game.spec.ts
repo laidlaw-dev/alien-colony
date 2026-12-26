@@ -45,8 +45,12 @@ test('player can build, set wages and watch colonists complete the work', async 
   await page.getByLabel('Builder wage').fill('12');
   await expect(page.locator('#panel')).toContainText('12.0 cr/h');
 
+  await page.getByLabel('Meal price').fill('17');
+  await expect(page.locator('#panel')).toContainText('17 cr');
+
   await page.getByRole('button', { name: '10×' }).click();
   await expect(page.locator('#log')).toContainText('Farm completed', { timeout: 25_000 });
+  await expect(page.locator('#ledger')).toContainText(/Wages paid-\d+/);
   await page.screenshot({ path: 'test-results/game.png' });
   expect(errors).toEqual([]);
 });
@@ -74,6 +78,8 @@ test('colonists wear a path and pave it without being told to', async ({ page })
   await page.getByRole('button', { name: 'Pause' }).click();
   await page.clock.runFor(1000);
   await page.screenshot({ path: 'test-results/roads.png' });
+  // Meals sell at 10 credits by default, so yesterday's sales are a multiple of ten.
+  await expect(page.locator('#ledger tr', { hasText: 'Meals sold' }).locator('td').last()).toHaveText(/^[1-9]\d*0$/);
   const before = await page.locator('#map').screenshot();
   await page.getByRole('button', { name: 'Show traffic' }).click();
   await page.clock.runFor(100);

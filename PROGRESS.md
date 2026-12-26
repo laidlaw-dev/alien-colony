@@ -16,11 +16,14 @@ Milestones 1 and 2 are complete.
 - Paths: connected, around buildings, out of enclosures, using roads; real trips match expected times.
 - Roads: demand threshold, mineral reserve, need for paid builders, removal under new buildings,
   emergence and levelling off over 80 days, and less travelling than without them (3 seeds).
-- In Chrome: pause, invalid and valid placement, building inspection, wage slider, a farm built by
+- Prices: limits, effect on choices, charging on arrival. Ledger matches the treasury. Matching prices refill
+  a treasury drained by wages (3 seeds); overcharging lowers happiness.
+- In Chrome: price slider and treasury table, pause, invalid and valid placement, building inspection, wage slider, a farm built by
   colonists, roads appearing unprompted, traffic overlay, no console errors.
 
 ### Implemented but not covered by tests
 
+- Treasury warnings (days until empty, cannot cover wages).
 - Colonist inspector, site cancellation button, Escape key, happiness colours, window resizing.
 - Performance with large colonies has not been measured. With 12 colonists a step takes about
   3.5 microseconds (about 2 before roads). Decisions and job counts scan all colonists and
@@ -33,11 +36,12 @@ Resource transport (stock is colony-wide), spending priorities, emigration, save
 ## Known issues
 
 - Without entertainment, savings stop people working and oxygen first runs out around day 3
-  (seed 1, farm-only opening; session 1 code does the same). Nothing in the interface explains why.
+  (seed 1, farm-only opening; session 1 code does the same). The Treasury panel
+  shows savings growing, but nothing links that to people not working. Dearer meals (about 20) prevent it.
 - A neglected colony may never build roads, because minerals stay at the reserve. The Roads panel says so.
 - Repeated oxygen messages can push everything else out of the event list.
 - Subsistence colonies report happiness near 70, which looks too content for people with no reserves.
-- Wages well above the default drain the treasury quickly. This is intended pressure, but the interface does not warn about it.
+- Wages well above the default drain the treasury quickly unless prices rise too. This is intended pressure.
 - Habitation is only useful for growth; colonists never move to a closer home.
 - Work is on branch `prototype-foundation`, not yet merged to `master`.
 
@@ -46,7 +50,7 @@ Resource transport (stock is colony-wide), spending priorities, emigration, save
 None blocks milestone 3. Current behaviour is the assumption until answered.
 
 1. Should colonists be able to die or leave? Currently shortages only exhaust and upset them.
-2. Should the player set food and entertainment prices? Currently fixed at 10 and 8 credits.
+2. Should surplus minerals be exportable for credits? It would be the only source of new money. Not built.
 3. Should the player have any direct say over roads, such as a budget or an off switch? Currently none.
 
 The survival motive (see DECISIONS.md) is an addition to the specification that the owner
@@ -59,7 +63,7 @@ independent and can be run at the same time; the browser tests make their own bu
 Last run 2026-12-26, end of session 2:
 
 - Type check and production build: passed.
-- Simulation tests: 34 of 34 passed.
+- Simulation tests: 42 of 42 passed.
 - Browser tests: 2 of 2 passed.
 
 ## Recommended next task

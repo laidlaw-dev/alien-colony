@@ -1,7 +1,7 @@
 import './style.css';
 import { MapView } from './render/mapView.ts';
 import { BUILDINGS } from './sim/config.ts';
-import { cancelSite, createColony, placeBuilding, setWage, step } from './sim/simulation.ts';
+import { cancelSite, createColony, placeBuilding, setPrice, setWage, step } from './sim/simulation.ts';
 import { Hud, type HudView } from './ui/hud.ts';
 
 /** Simulated minutes per real second at 1x speed. */
@@ -40,6 +40,7 @@ async function start(): Promise<void> {
     onSpeed(speed) { view.speed = speed; hud.refresh(view); },
     onTool: selectTool,
     onWage(occupation, wage) { setWage(state, occupation, wage); hud.refresh(view); },
+    onPrice(good, price) { setPrice(state, good, price); hud.refresh(view); },
     onTraffic(show) { view.traffic = show; map.showTraffic = show; hud.refresh(view); },
     onCancelSite(id) { cancelSite(state, id); hud.refresh(view); },
   });

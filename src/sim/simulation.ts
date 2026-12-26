@@ -3,12 +3,12 @@ import {
 } from './buildings.ts';
 import { addColonist, assignHomes, updateColonist } from './colonists.ts';
 import {
-  BUILDINGS, COLONIST, IMMIGRATION, MAP, MINUTES_PER_DAY, MINUTES_PER_HOUR, START, WAGE_LIMITS,
+  BUILDINGS, COLONIST, IMMIGRATION, MAP, MINUTES_PER_DAY, MINUTES_PER_HOUR, PRICE_LIMITS, START, WAGE_LIMITS,
 } from './config.ts';
 import { tryImmigration } from './immigration.ts';
 import { clearRoads, closeRoadworks, emptyTraffic, fadeTraffic, proposeRoad } from './roads.ts';
 import { random } from './rng.ts';
-import type { BuildingType, ColonyState, Flows, Occupation } from './types.ts';
+import type { BuildingType, ColonyState, Flows, Good, Ledger, Occupation } from './types.ts';
 
 const LOG_LIMIT = 60;
 
@@ -18,13 +18,17 @@ const emptyFlows = (): Flows => ({
   minerals: { produced: 0, used: 0 },
 });
 
+const emptyLedger = (): Ledger => ({ sales: { meal: 0, entertainment: 0 }, wages: 0 });
+
 export function createColony(seed: number): ColonyState {
   const s: ColonyState = {
     minute: 0, rng: seed | 0, nextId: 1, treasury: START.treasury,
     stock: { ...START.stock },
     wages: { technician: START.wage, farmer: START.wage, miner: START.wage, builder: START.wage },
+    prices: { ...START.prices },
     ore: [], buildings: [], roads: [], roadworks: null, traffic: emptyTraffic(), terrainVersion: 0, colonists: [], suffocating: false,
-    today: emptyFlows(), yesterday: emptyFlows(), log: [],
+    today: emptyFlows(), yesterday: emptyFlows(),
+    ledgerToday: emptyLedger(), ledgerYesterday: emptyLedger(), log: [],
   };
 
   // One guaranteed deposit for the starting mine, the rest scattered by seed.
@@ -100,6 +104,8 @@ export function step(s: ColonyState): void {
   if (s.minute % MINUTES_PER_DAY === 0) {
     s.yesterday = s.today;
     s.today = emptyFlows();
+    s.ledgerYesterday = s.ledgerToday;
+    s.ledgerToday = emptyLedger();
     const tiles = proposeRoad(s);
     if (tiles) log(s, `Roadworks begun on a busy path (${tiles} ${tiles === 1 ? 'tile' : 'tiles'}).`);
   }
@@ -137,4 +143,9 @@ export function cancelSite(s: ColonyState, id: number): Result {
 export function setWage(s: ColonyState, occupation: Occupation, wage: number): void {
   if (!Number.isFinite(wage)) return;
   s.wages[occupation] = Math.max(WAGE_LIMITS.min, Math.min(WAGE_LIMITS.max, wage));
+}
+
+export function setPrice(s: ColonyState, good: Good, price: number): void {
+  if (!Number.isFinite(price)) return;
+  s.prices[good] = Math.max(PRICE_LIMITS.min, Math.min(PRICE_LIMITS.max, price));
 }

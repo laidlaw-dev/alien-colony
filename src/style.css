@@ -20,6 +20,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #ffc07a; outline-
 .build button { display: flex; justify-content: space-between; gap: 8px; text-align: left; }
 .wage { display: grid; grid-template-columns: 84px 1fr 62px 56px; gap: 6px; align-items: center; margin: 4px 0; }
 .wage input { width: 100%; }
+.warning { color: #ff8a70; }
 #message { min-height: 1.4em; color: #ffb48a; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 td, th { text-align: right; padding: 1px 0; font-weight: normal; }

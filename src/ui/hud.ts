@@ -1,12 +1,12 @@
 import { buildingById, committed, freeBeds, jobAt, jobs, storageLimit, totalFreeBeds } from '../sim/buildings.ts';
 import {
-  BUILDINGS, IMMIGRATION, MINUTES_PER_DAY, MINUTES_PER_HOUR, ROADS, WAGE_LIMITS,
+  BUILDINGS, IMMIGRATION, MINUTES_PER_DAY, MINUTES_PER_HOUR, PRICE_LIMITS, ROADS, WAGE_LIMITS,
 } from '../sim/config.ts';
 import { averageHappiness, immigrationBlockers } from '../sim/immigration.ts';
 import { roadBlocker } from '../sim/roads.ts';
 import {
-  BUILDING_TYPES, OCCUPATIONS, RESOURCES,
-  type BuildingType, type Colonist, type ColonyState, type Occupation, type Plan,
+  BUILDING_TYPES, GOODS, OCCUPATIONS, RESOURCES,
+  type BuildingType, type Colonist, type ColonyState, type Good, type Ledger, type Occupation, type Plan,
 } from '../sim/types.ts';
 import type { Selection } from '../render/mapView.ts';
 import { el } from './dom.ts';
@@ -17,6 +17,7 @@ export interface HudHandlers {
   onSpeed(speed: number): void;
   onTool(type: BuildingType | null): void;
   onWage(occupation: Occupation, wage: number): void;
+  onPrice(good: Good, price: number): void;
   onCancelSite(id: number): void;
   onTraffic(show: boolean): void;
 }
@@ -33,6 +34,10 @@ const LABEL: Record<Occupation, string> = {
   technician: 'Technician', farmer: 'Farmer', miner: 'Miner', builder: 'Builder',
 };
 
+const GOOD_LABEL: Record<Good, string> = { meal: 'Meal', entertainment: 'Entertainment' };
+
+const income = (l: Ledger) => l.sales.meal + l.sales.entertainment;
+
 function clock(minute: number): string {
   const inDay = minute % MINUTES_PER_DAY;
   const hh = String(Math.floor(inDay / MINUTES_PER_HOUR)).padStart(2, '0');
@@ -40,12 +45,18 @@ function clock(minute: number): string {
   return `Day ${Math.floor(minute / MINUTES_PER_DAY) + 1}, ${hh}:${mm}`;
 }
 
+const row = (cell: 'td' | 'th', ...cells: string[]) =>
+  el('tr', {}, ...cells.map((textContent) => el(cell, { textContent })));
+
 /** The DOM interface. Controls are built once; only readouts are refreshed. */
 export class Hud {
   private readonly stats = el('div', { className: 'stats' });
   private readonly speedButtons: HTMLButtonElement[];
   private readonly tools = new Map<BuildingType, HTMLButtonElement>();
   private readonly wageRows = new Map<Occupation, { value: HTMLElement; staff: HTMLElement }>();
+  private readonly priceValues = new Map<Good, HTMLElement>();
+  private readonly ledger = el('table', { id: 'ledger' });
+  private readonly outlook = el('p', { id: 'outlook' });
   private readonly message = el('p', { id: 'message', role: 'status' });
   private readonly inspector = el('div', { id: 'inspector' });
   private readonly cancel: HTMLButtonElement;
@@ -82,6 +93,17 @@ export class Hud {
       return el('div', { className: 'wage' }, LABEL[o], slider, value, staff);
     });
 
+    const prices = GOODS.map((good) => {
+      const value = el('span');
+      const slider = el('input', {
+        type: 'range', min: String(PRICE_LIMITS.min), max: String(PRICE_LIMITS.max), step: '1',
+        value: String(state.prices[good]), ariaLabel: `${GOOD_LABEL[good]} price`,
+        oninput: () => handlers.onPrice(good, Number(slider.value)),
+      });
+      this.priceValues.set(good, value);
+      return el('div', { className: 'wage' }, GOOD_LABEL[good], slider, value);
+    });
+
     this.cancel = el('button', {
       textContent: 'Cancel construction',
       onclick: () => handlers.onCancelSite(Number(this.cancel.value)),
@@ -96,6 +118,8 @@ export class Hud {
       el('h2', { textContent: 'Designate building' }),
       el('div', { className: 'build' }, ...this.tools.values()), this.message,
       el('h2', { textContent: 'Wages offered' }), ...wages,
+      el('h2', { textContent: 'Prices charged' }), ...prices,
+      el('h2', { textContent: 'Treasury' }), this.ledger, this.outlook,
       el('h2', { textContent: 'Selected' }), this.inspector, this.cancel,
       el('h2', { textContent: 'Roads' }), this.roads, this.traffic,
       el('h2', { textContent: 'Immigration' }), this.migration,
@@ -135,6 +159,9 @@ export class Hud {
       row.staff.textContent = slots ? `${filled}/${slots} jobs` : 'no jobs';
     }
 
+    for (const [good, value] of this.priceValues) value.textContent = `${s.prices[good]} cr`;
+    this.refreshLedger();
+
     this.inspector.replaceChildren(...this.describe(view.selection).map((textContent) => el('p', { textContent })));
     const site = view.selection?.kind === 'building' ? buildingById(s, view.selection.id) : undefined;
     this.cancel.hidden = !site || site.status === 'active';
@@ -152,8 +179,6 @@ export class Hud {
       ? `Held back by: ${blockers.join(', ')}.`
       : `Attractive: one arrival every ${IMMIGRATION.intervalHours} hours.`;
 
-    const row = (cell: 'td' | 'th', ...cells: string[]) =>
-      el('tr', {}, ...cells.map((textContent) => el(cell, { textContent })));
     this.flows.replaceChildren(
       row('th', 'Made / used', 'Today', 'Yesterday'),
       ...RESOURCES.map((r) => row('td', r,
@@ -162,6 +187,28 @@ export class Hud {
     );
     this.logList.replaceChildren(
       ...s.log.slice(-12).reverse().map((e) => el('li', { textContent: `${clock(e.minute)}: ${e.text}` })));
+  }
+
+  private refreshLedger(): void {
+    const s = this.state;
+    const days = [s.ledgerToday, s.ledgerYesterday];
+    const line = (label: string, value: (l: Ledger) => number) =>
+      row('td', label, ...days.map((l) => Math.round(value(l)).toString()));
+    this.ledger.replaceChildren(
+      row('th', 'Credits', 'Today', 'Yesterday'),
+      line('Meals sold', (l) => l.sales.meal),
+      line('Entertainment sold', (l) => l.sales.entertainment),
+      line('Wages paid', (l) => -l.wages),
+      line('Net', (l) => income(l) - l.wages),
+    );
+    const savings = s.colonists.reduce((n, c) => n + c.credits, 0);
+    const loss = s.ledgerYesterday.wages - income(s.ledgerYesterday);
+    const daysLeft = Math.ceil(s.treasury / Math.max(loss, 1));
+    const empty = s.treasury < Math.max(...Object.values(s.wages));
+    this.outlook.textContent = `Colonists hold ${savings.toFixed(0)} credits in savings. ` + (empty
+      ? 'The treasury cannot cover wages: raise prices or lower wages.'
+      : loss > 1 && daysLeft <= 30 ? `At yesterday's rate the treasury is empty in ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'}.` : '');
+    this.outlook.className = empty || (loss > 1 && daysLeft <= 10) ? 'warning' : '';
   }
 
   private describe(selection: Selection): string[] {

@@ -16,7 +16,7 @@ Three layers, with dependencies pointing only towards the simulation:
 `ColonyState` (`types.ts`) is plain JSON containing everything, including the random
 generator's state. A state that has been through JSON continues identically, which is
 tested and is the basis for future save/load. The interface reads state directly but
-changes it only through the commands in `simulation.ts`: `placeBuilding`, `cancelSite`, `setWage`.
+changes it only through the commands in `simulation.ts`: `placeBuilding`, `cancelSite`, `setWage`, `setPrice`.
 
 ## Time
 
@@ -67,6 +67,8 @@ building site and opens tile by tile. `Plan.placeId` names a building or the roa
 
 Credits are conserved: the treasury pays wages, and colonists pay for food and
 entertainment. Only immigrants bring new credits in.
+The player sets both wages and prices. `ledgerToday` and `ledgerYesterday` record sales and wages,
+and must account for every change in the treasury (tested).
 
 ## Where planned features attach
 

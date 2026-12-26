@@ -1,9 +1,13 @@
-/** Balance probe: `npm run headless -- [days] [seed] [passive|active]` */
+/** Balance probe: `npm run headless -- [days] [seed] [passive|active] [wage] [meal price] [entertainment price]` */
 import { averageHappiness, immigrationBlockers } from '../src/sim/immigration.ts';
-import { createColony, placeBuilding, step } from '../src/sim/simulation.ts';
+import { OCCUPATIONS } from '../src/sim/types.ts';
+import { createColony, placeBuilding, setPrice, setWage, step } from '../src/sim/simulation.ts';
 
-const [days = '30', seed = '1', mode = 'passive'] = process.argv.slice(2);
+const [days = '30', seed = '1', mode = 'passive', wage, meal, fun] = process.argv.slice(2);
 const s = createColony(Number(seed));
+if (wage) for (const o of OCCUPATIONS) setWage(s, o, Number(wage));
+if (meal) setPrice(s, 'meal', Number(meal));
+if (fun) setPrice(s, 'entertainment', Number(fun));
 if (mode === 'active') {
   placeBuilding(s, 'entertainment', 19, 9);
   placeBuilding(s, 'habitat', 15, 7);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addBuilding, storageLimit } from '../src/sim/buildings.ts';
-import { BUILDINGS, MAP, MINUTES_PER_DAY, PRICES, START } from '../src/sim/config.ts';
+import { BUILDINGS, MAP, MINUTES_PER_DAY, START } from '../src/sim/config.ts';
 import { evaluateOptions } from '../src/sim/decisions.ts';
 import { averageHappiness, immigrationBlockers } from '../src/sim/immigration.ts';
 import { cancelSite, createColony, placeBuilding, setWage, step } from '../src/sim/simulation.ts';
@@ -76,7 +76,7 @@ describe('colonist decisions', () => {
     const { s, c, best } = setup();
     c.energy = 25;
     expect(best().kind).toBe('eat');
-    c.credits = PRICES.meal - 1;
+    c.credits = s.prices.meal - 1;
     expect(evaluateOptions(s, c).some((o) => o.kind === 'eat')).toBe(false);
   });
 

@@ -5,7 +5,7 @@
  * it hurts them personally (see relievesShortage).
  */
 import { buildingById, committed, jobs } from './buildings.ts';
-import { BUILDINGS, COLONIST, PRICES, UTILITY } from './config.ts';
+import { BUILDINGS, COLONIST, UTILITY } from './config.ts';
 import { travelHours } from './paths.ts';
 import type { Building, Colonist, ColonyState, Plan } from './types.ts';
 
@@ -47,14 +47,14 @@ export function evaluateOptions(s: ColonyState, c: Colonist): Plan[] {
   }
   for (const b of s.buildings) {
     if (b.status !== 'active') continue;
-    if (b.type === 'farm' && s.stock.food >= 1 && c.credits >= PRICES.meal) {
-      const benefit = needGain(c.energy, COLONIST.mealEnergy, UTILITY.hunger) - PRICES.meal * worth;
+    if (b.type === 'farm' && s.stock.food >= 1 && c.credits >= s.prices.meal) {
+      const benefit = needGain(c.energy, COLONIST.mealEnergy, UTILITY.hunger) - s.prices.meal * worth;
       options.push({ kind: 'eat', placeId: b.id, score: perHour(benefit, COLONIST.mealHours, b.id) });
     }
-    if (b.type === 'entertainment' && c.credits >= PRICES.entertainment &&
+    if (b.type === 'entertainment' && c.credits >= s.prices.entertainment &&
         committed(s, b.id, 'play') < BUILDINGS.entertainment.capacity) {
       const gain = needGain(c.leisure, COLONIST.playLeisure * COLONIST.playHours, UTILITY.leisure);
-      const benefit = gain - PRICES.entertainment * worth;
+      const benefit = gain - s.prices.entertainment * worth;
       options.push({ kind: 'play', placeId: b.id, score: perHour(benefit, COLONIST.playHours, b.id) });
     }
   }

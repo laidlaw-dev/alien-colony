@@ -13,7 +13,8 @@
 
 1. **Closed money supply.** The treasury starts with 3000 credits and recovers wages through sales.
 2. **No deaths or emigration.** Starvation causes exhaustion and misery. *Needs owner's view.*
-3. **Fixed prices.** The specification gives the player wages, not prices.
+3. **The player sets meal and entertainment prices** (0 to 60 credits, starting at 10 and 8). Approved by the
+   owner on 2026-12-26 as an addition to SPEC.md, because fixed prices could not balance higher wages.
 4. **Food is eaten at farms**, as the specification lists no shop or canteen.
 5. **Mines must cover ore**; output scales with coverage. This makes location matter.
 6. **Employment is chosen per shift**, so wage changes act quickly.
@@ -40,3 +41,8 @@
   behavioural rule added to meet "attempts to improve their wellbeing", not a player mechanic.
 - **Roads (session 2).** With the standard opening, days 60 to 90, seeds 1 to 3: time travelling fell
   from 3.72-3.79 to 2.85-2.93 hours per colonist per day. Paving levels off at 15 to 17 tiles.
+- **Prices (session 2).** At wage 8 and default prices the treasury was empty by about day 10 and stayed so.
+  Prices of 16 and 13 held it at 2300 to 2500 by day 90 (seeds 1 and 2), and also refill it after it has emptied.
+  Broadly, prices must rise with wages. Without entertainment, wage 5 needs meals near 20 credits.
+  Overcharging fills the treasury but leaves colonists hungry: meals at 30 with wage 5 held happiness near 54.
+  At wage 20 even high prices barely keep up in the first weeks.
