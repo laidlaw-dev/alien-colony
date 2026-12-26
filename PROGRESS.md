@@ -43,7 +43,7 @@ Resource transport (stock is colony-wide), spending priorities, emigration, save
 
 ## Questions awaiting the owner
 
-None blocks milestone 2. Current behaviour is the assumption until answered.
+None blocks milestone 3. Current behaviour is the assumption until answered.
 
 1. Should colonists be able to die or leave? Currently shortages only exhaust and upset them.
 2. Should the player set food and entertainment prices? Currently fixed at 10 and 8 credits.
