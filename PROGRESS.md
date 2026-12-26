@@ -37,7 +37,8 @@ Resource transport (stock is colony-wide), spending priorities, emigration, save
 
 - Without entertainment, savings stop people working and oxygen first runs out around day 3
   (seed 1, farm-only opening; session 1 code does the same). The Treasury panel
-  shows savings growing, but nothing links that to people not working. Dearer meals (about 20) prevent it.
+  shows savings growing, but nothing links that to people not working. Meals at 20 credits prevented it
+  over 90 days with nothing built (seed 1); other openings are untested.
 - A neglected colony may never build roads, because minerals stay at the reserve. The Roads panel says so.
 - Repeated oxygen messages can push everything else out of the event list.
 - Subsistence colonies report happiness near 70, which looks too content for people with no reserves.
@@ -50,7 +51,7 @@ Resource transport (stock is colony-wide), spending priorities, emigration, save
 None blocks milestone 3. Current behaviour is the assumption until answered.
 
 1. Should colonists be able to die or leave? Currently shortages only exhaust and upset them.
-2. Should surplus minerals be exportable for credits? It would be the only source of new money. Not built.
+2. Should surplus minerals be exportable for credits? At present the only new money is the 60 credits each immigrant brings. Not built.
 3. Should the player have any direct say over roads, such as a budget or an off switch? Currently none.
 
 The survival motive (see DECISIONS.md) is an addition to the specification that the owner
