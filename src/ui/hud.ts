@@ -6,9 +6,9 @@ import { averageHappiness, immigrationBlockers } from '../sim/immigration.ts';
 import { roadBlocker } from '../sim/roads.ts';
 import {
   BUILDING_TYPES, GOODS, OCCUPATIONS, RESOURCES,
-  type BuildingType, type Colonist, type ColonyState, type Good, type Ledger, type Occupation, type Resource,
+  type Building, type BuildingType, type Colonist, type ColonyState, type Good, type Ledger, type Occupation, type Resource,
 } from '../sim/types.ts';
-import type { Selection } from '../render/mapView.ts';
+import type { MapView, Selection } from '../render/mapView.ts';
 import {
   activity, buildingStatus, dailyChange, daysLeft, duration, income, ProblemTracker, savings, shortSite, staffing,
   type Problem, type Target,
@@ -16,6 +16,8 @@ import {
 import { stepper, type Stepper } from './controls.ts';
 import { el } from './dom.ts';
 import { describeItem, History, type Importance } from './history.ts';
+import { siteAt } from '../render/site.ts';
+import { cancelTerms, placementFacts } from './placement.ts';
 import { buildingName, doing, placeName, Reasons } from './reasons.ts';
 
 export const SPEEDS = [0, 1, 3, 10] as const;
@@ -38,7 +40,8 @@ export interface HudView {
   tool: BuildingType | null;
   selection: Selection;
   traffic: boolean;
-  message: string;
+  /** A passing message, shown in place of the usual hint. */
+  notice: string;
 }
 
 const LABEL: Record<Occupation, string> = {
@@ -47,7 +50,7 @@ const LABEL: Record<Occupation, string> = {
 const GOOD_LABEL: Record<Good, string> = { meal: 'Meal', entertainment: 'Entertainment' };
 
 const REPORTS = {
-  problems: 'Problems', history: 'History', treasury: 'Treasury', resources: 'Resources', growth: 'Growth and roads',
+  problems: 'Problems', colonists: 'Colonists', history: 'History', treasury: 'Treasury', resources: 'Resources', growth: 'Growth and roads',
 } as const;
 type Report = keyof typeof REPORTS;
 
@@ -94,6 +97,10 @@ export class Hud {
   private readonly traffic: HTMLButtonElement;
   private readonly detailsTitle = el('h2');
   private readonly inspector = el('div', { id: 'inspector' });
+  private readonly note = byId('pointer-note');
+  private readonly occupantsTitle = el('h3');
+  private readonly occupants = el('div', { className: 'people', id: 'occupants' });
+  private readonly roster = el('div', { className: 'people', id: 'roster' });
   private readonly options = el('div', { id: 'options' });
   private readonly calculation = el('details', {}, el('summary', { textContent: 'Show calculation' }),
     el('p', { className: 'muted', textContent: 'Benefit per hour of each option when they last decided. The highest wins. Point at one to see it on the map.' }),
@@ -174,7 +181,7 @@ export class Hud {
     this.deselect = el('button', { textContent: '×', ariaLabel: 'Clear selection', onclick: () => handlers.onSelect(null) });
     byId('details').append(
       el('div', { className: 'bar' }, this.detailsTitle, this.cancel, this.deselect),
-      el('div', { className: 'scroll' }, this.inspector, this.calculation));
+      el('div', { className: 'scroll' }, this.inspector, this.calculation, this.occupantsTitle, this.occupants));
 
     this.traffic = el('button', {
       textContent: 'Show traffic',
@@ -184,6 +191,7 @@ export class Hud {
 
     this.pages = {
       problems: el('div', {}, this.noProblems, this.problemList),
+      colonists: el('div', {}, this.roster),
       history: el('div', {}, this.buildFilters(), this.logList),
       treasury: el('div', {}, this.ledger, this.outlook),
       resources: el('div', {}, this.flows),
@@ -285,7 +293,8 @@ export class Hud {
     this.refreshAlerts();
     SPEEDS.forEach((speed, i) => this.speedButtons[i]!.setAttribute('aria-pressed', String(speed === view.speed)));
     for (const [type, button] of this.tools) button.setAttribute('aria-pressed', String(type === view.tool));
-    const message = view.message || (view.speed === 0 ? 'Paused. Choose a speed to let time run.' : '');
+    const message = view.notice
+      || (view.tool ? `Click the map to place: ${BUILDINGS[view.tool].label}. Esc to stop.` : view.speed === 0 ? 'Paused. Choose a speed to let time run.' : '');
     setText(this.message, message);
     this.message.hidden = !message;
     this.traffic.setAttribute('aria-pressed', String(view.traffic));
@@ -300,6 +309,61 @@ export class Hud {
 
     this.refreshDetails(view.selection);
     this.refreshReports();
+  }
+
+  /** Beside the pointer: facts about a placement, or what a click would select. Called every frame. */
+  point(view: HudView, map: MapView): void {
+    const s = this.state;
+    const p = map.pointed;
+    let lines: string[] = [];
+    let bad = false;
+    if (p && view.tool) {
+      const facts = placementFacts(s, view.tool, siteAt(p));
+      lines = facts.lines;
+      bad = !facts.ok;
+    } else if (map.hovered?.kind === 'colonist') {
+      const c = s.colonists.find((o) => o.id === map.hovered!.id);
+      if (c) lines = [c.name, doing(s, c)];
+    } else if (map.hovered) {
+      const b = buildingById(s, map.hovered.id);
+      if (b) lines = [buildingName(s, b), ...buildingStatus(s, b).slice(0, 1)];
+    }
+    this.note.hidden = !lines.length;
+    if (!p || !lines.length) return;
+    this.draw(this.note, lines.join('\n'), () => lines.map((textContent) => el('div', { textContent })));
+    this.note.classList.toggle('warning', bad);
+    // Keep the note inside the map, clear of the pointer and of the building being placed.
+    const at = map.toScreen(p);
+    const gap = map.toScreen({ x: p.x + 1.4, y: p.y }).x - at.x;
+    const area = this.note.parentElement!;
+    const left = at.x + gap + this.note.offsetWidth > area.clientWidth ? at.x - gap - this.note.offsetWidth : at.x + gap;
+    const top = Math.min(at.y, area.clientHeight - this.note.offsetHeight - 4);
+    this.note.style.transform = `translate(${Math.round(Math.max(4, left))}px, ${Math.round(Math.max(4, top))}px)`;
+  }
+
+  /** Rows that select a colonist. Reused, like the alerts, so that clicks are not lost. */
+  private drawPeople(host: HTMLElement, people: Colonist[], describe: (c: Colonist) => string): void {
+    while (host.children.length > people.length) host.lastElementChild!.remove();
+    while (host.children.length < people.length) {
+      const button = el('button', {
+        onclick: () => this.handlers.onSelect({ kind: 'colonist', id: Number(button.value) }),
+      }, el('b'), el('span'));
+      host.append(button);
+    }
+    people.forEach((c, i) => {
+      const button = host.children[i] as HTMLButtonElement;
+      button.value = String(c.id);
+      setText(button.children[0] as HTMLElement, c.name);
+      setText(button.children[1] as HTMLElement, describe(c));
+    });
+  }
+
+  private refreshOccupants(b: Building | undefined): void {
+    const s = this.state;
+    const people = b ? s.colonists.filter((c) => c.plan?.placeId === b.id || c.homeId === b.id) : [];
+    this.occupantsTitle.hidden = people.length === 0;
+    setText(this.occupantsTitle, b?.type === 'habitat' ? 'Residents and visitors' : 'Here or on the way');
+    this.drawPeople(this.occupants, people, (c) => doing(s, c));
   }
 
   private refreshStats(): void {
@@ -397,6 +461,7 @@ export class Hud {
     const colonist = selection?.kind === 'colonist' ? s.colonists.find((c) => c.id === selection.id) : undefined;
     const building = selection?.kind === 'building' ? buildingById(s, selection.id) : undefined;
     this.refreshCalculation(colonist);
+    this.refreshOccupants(building);
     const [title, ...lines] = colonist ? this.describeColonist(colonist)
       : building ? this.describeBuilding(building.id) : this.describeColony();
     setText(this.detailsTitle, title!);
@@ -409,6 +474,8 @@ export class Hud {
   private refreshReports(): void {
     const s = this.state;
     this.refreshHistory();
+    this.drawPeople(this.roster, s.colonists, (c) =>
+      `${doing(s, c)} Energy ${c.energy.toFixed(0)}, leisure ${c.leisure.toFixed(0)}, happiness ${c.happiness.toFixed(0)}, ${c.credits.toFixed(0)} credits.`);
 
     const works = s.roadworks;
     const blocker = roadBlocker(s);
@@ -474,6 +541,7 @@ export class Hud {
     const spec = BUILDINGS[b.type];
     const lines = [buildingName(s, b), ...buildingStatus(s, b)];
     if (b.type === 'mine') lines.push(`Ore coverage: ${b.yield * 100}%.`);
+    if (b.status !== 'active') lines.push(cancelTerms(b));
     if (b.status === 'active') {
       if (b.type === 'habitat') lines.push(`Beds free: ${freeBeds(s, b)} of ${spec.capacity}.`);
       if (b.type === 'entertainment') lines.push(`Visitors: ${committed(s, b.id, 'play')} of ${spec.capacity}.`);

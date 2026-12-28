@@ -47,6 +47,11 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0
   position: absolute; top: 10px; left: 50%; transform: translateX(-50%); margin: 0; padding: 5px 12px;
   background: #241c18f0; border: 1px solid #5a4638; border-radius: 4px; color: #ffb48a; pointer-events: none;
 }
+#pointer-note {
+  position: absolute; top: 0; left: 0; max-width: 260px; padding: 4px 9px; font-size: 13px; pointer-events: none;
+  background: #241c18f0; border: 1px solid #5a4638; border-radius: 4px;
+}
+#pointer-note.warning { border-color: #d2543f; }
 #map-tools { position: absolute; top: 10px; right: 10px; }
 #build { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 6px 10px; background: #1f1815; border-top: 1px solid #45362e; }
 #build button { display: flex; flex-direction: column; justify-content: center; line-height: 1.25; padding: 2px 6px; white-space: nowrap; }
@@ -72,6 +77,10 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0
 #details { display: flex; flex-direction: column; min-height: 0; padding: 0 14px; }
 #details .scroll { overflow-y: auto; min-height: 0; padding-bottom: 10px; }
 summary { cursor: pointer; margin: 6px 0; }
+.people { display: grid; gap: 3px; }
+.people button { display: flex; gap: 8px; text-align: left; }
+.people b { flex: none; min-width: 48px; }
+#roster { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
 #options { display: grid; gap: 3px; }
 #options button { display: flex; justify-content: space-between; text-align: left; }
 

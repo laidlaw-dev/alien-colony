@@ -2,9 +2,9 @@
 
 ## Current state (session 3, 2026-12-28)
 
-Milestones 1 and 2 are complete. Stages 1 (layout and controls), 2 (alerts and causes) and 3
-(trends, reasons, history) of the plan in USABILITY_AUDIT.md are done, as is the paused start with an introduction and
-Help button from stage 5. All were approved by the owner on 2026-12-28. Stage 4 and the rest of stage 5 are not started.
+Milestones 1 and 2 are complete. Stages 1 (layout and controls), 2 (alerts and causes), 3
+(trends, reasons, history) and 4 (placement and feedback) of the plan in USABILITY_AUDIT.md are done, as is the paused start with an introduction and
+Help button from stage 5. All were approved by the owner on 2026-12-28. The rest of stage 5 is not started.
 
 ### Implemented and verified by automated tests
 
@@ -24,6 +24,9 @@ Help button from stage 5. All were approved by the owner on 2026-12-28. Stage 4 
   (seed 1), ordering, delay and clearing; explanations never alter the colony.
 - Trends match actual stock changes; colonists' reasons name the deciding factor; history combines repeated shortages
   over 25 days without losing any (seed 1).
+- Promised refunds equal actual refunds; predicted waits count sites already in line.
+- In Chrome: ore coverage, refusals and waits shown beside the pointer; site states; occupied buildings selectable at
+  their centre; colonists selectable from a building's occupants or the Colonists report.
 - In Chrome: introduction holds time still, Help pauses and resumes at the same speed, history filters, the calculation
   behind a colonist's choice and its map highlight.
 - In Chrome: exact, stepped and held wage and price changes; alerts leading to the right wage; every control visible,
@@ -33,6 +36,8 @@ Help button from stage 5. All were approved by the owner on 2026-12-28. Stage 4 
 
 ### Implemented but not covered by tests
 
+- Clicking colonists while they walk. The click area was widened from 0.6 to 0.8 tiles, but at 10x they still move too
+  fast to catch reliably, so the Colonists report is the dependable route.
 - Food and happiness alerts in the browser; reports other than History and Problems.
 - Colonist inspector, site cancellation button, Escape key, happiness colours, window resizing.
 - Performance with large colonies has not been measured. With 12 colonists a step takes about
@@ -50,7 +55,7 @@ Resource transport (stock is colony-wide), spending priorities, emigration, save
   over 90 days with nothing built (seed 1); other openings are untested.
 - A neglected colony may never build roads, because minerals stay at the reserve. The Growth and roads report says so.
 - The standard opening still stalls, with repeated food and oxygen shortages over 30 days (seed 1), even at wage 8 and
-  prices of 16 and 13. The interface now explains it; whether the balance should change is the owner's decision.
+  prices of 16 and 13. The interface now explains it; options are in DECISIONS.md, awaiting the owner's decision.
 - Subsistence colonies report happiness near 70, which looks too content for people with no reserves.
 - Wages well above the default drain the treasury quickly unless prices rise too. This is intended pressure.
 - Habitation is only useful for growth; colonists never move to a closer home.
@@ -74,13 +79,13 @@ independent and can be run at the same time; the browser tests make their own bu
 Last run 2026-12-28, end of session 3:
 
 - Type check and production build: passed.
-- Simulation and interface logic tests: 58 of 58 passed.
-- Browser tests: 5 of 5 passed.
+- Simulation and interface logic tests: 61 of 61 passed.
+- Browser tests: 6 of 6 passed.
 
 ## Recommended next task
 
-Seek approval for audit stage 4 (placement preview facts, feedback at the pointer, site appearance, selection help), then
-the rest of stage 5 (shortcuts, non-colour cues, reload warning). After the audit work comes:
+Apply the owner's choice of opening balance (options in DECISIONS.md), then seek approval for the rest of audit stage 5
+(keyboard shortcuts, non-colour cues, reload warning). After the audit work comes:
 
 Milestone 3 (resource transport), in this order:
 

@@ -48,3 +48,23 @@
   Broadly, prices must rise with wages. Without entertainment, wage 5 needs meals near 20 credits.
   Overcharging fills the treasury but leaves colonists hungry: meals at 30 with wage 5 held happiness near 54.
   At wage 20 even high prices barely keep up in the first weeks.
+
+## Balance options for the opening (session 3, awaiting the owner's choice)
+
+The standard opening (farm, entertainment, habitation, default wages) usually stalls if the player then does nothing.
+Means over seeds 11 to 16 for 90 days; "short" is hours a day without food. Nothing has been changed.
+
+| Option | Opening left alone: finished, short, colonists | Nothing built: short, first shortage | Player following alerts |
+|---|---|---|---|
+| Now | 1 of 6, 11.5 h, 8 to 12 | 13.6 h, day 7 | No shortages, 24 colonists |
+| A. Meals start at 15, not 10 | 6 of 6, 0 h, 12 | 0.3 h, day 36 | No shortages, 24 colonists |
+| B. Start with entertainment built | 6 of 6, 0 h, 12 | None in 90 days | No shortages, 24 colonists |
+| C. Savings deter work less (`wealthHalf` 40 to 80) | 6 of 6, 0 h, 12 | 11.2 h, day 17 | No shortages, 24 colonists |
+
+Brief oxygen shortages remained in A and C (under 0.1 h a day with the opening), not in B. Average happiness with the
+opening was 72 now, 68 in A, 78 in B and 80 in C. The player following alerts raised a wage by 1 or prices by 2 to 3
+twice a day when told of a problem, and built from a fixed list. More starting minerals or lower starting savings
+hardly helped (seeds 1 to 6, 30 days).
+
+Recommended: A. It is one starting value the player can change, colonists behave as before, and neglect still
+has consequences. B removes the early challenge. C changes how colonists think everywhere, not only at the start.

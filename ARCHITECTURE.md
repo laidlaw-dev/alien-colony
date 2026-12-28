@@ -5,8 +5,8 @@ Three layers, with dependencies pointing only towards the simulation:
 | Layer | Path | Role |
 |---|---|---|
 | Simulation | `src/sim/` | All rules. Pure TypeScript, deterministic, no DOM, timers or `Math.random` |
-| Rendering | `src/render/mapView.ts` | PixiJS drawing, pointer input to callbacks |
-| Interface | `src/ui/` | DOM controls and readouts (`hud.ts`, `controls.ts`), problems and trends (`advice.ts`), colonists' motives (`reasons.ts`), event history (`history.ts`), introduction (`intro.ts`) |
+| Rendering | `src/render/` | PixiJS drawing, pointer input to callbacks (`mapView.ts`), building position under the pointer (`site.ts`) |
+| Interface | `src/ui/` | DOM controls and readouts (`hud.ts`, `controls.ts`), problems and trends (`advice.ts`), colonists' motives (`reasons.ts`), event history (`history.ts`), placement facts (`placement.ts`), introduction (`intro.ts`) |
 
 `src/main.ts` wires them together and owns the clock. `tsconfig.sim.json` compiles
 `src/sim` without DOM or Node types, so a browser dependency there fails the build.

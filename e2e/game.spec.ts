@@ -43,12 +43,14 @@ test('player can build, set wages and watch colonists complete the work', async 
 
   // An occupied tile is refused with a reason; a free one is accepted.
   await page.getByRole('button', { name: /^Farm/ }).click();
-  const taken = await tile(page, 15.5, 10.5);
+  const taken = await tile(page, 16, 11);
   await page.mouse.click(taken.x, taken.y);
   await expect(page.locator('#message')).toContainText('Overlaps');
-  const free = await tile(page, 11.5, 9.5);
+  await expect(page.locator('#pointer-note')).toContainText('Overlaps');
+  const free = await tile(page, 12, 10);
   await page.mouse.click(free.x, free.y);
   await expect(page.locator('#log')).toContainText('Farm site placed');
+  await expect(page.locator('#message')).toContainText('Farm site placed. It needs builders next.');
 
   await page.mouse.click(free.x, free.y);
   await expect(page.locator('#details')).toContainText('Farm');
@@ -73,7 +75,7 @@ test('colonists wear a path and pave it without being told to', async ({ page })
   await page.clock.install();
   await begin(page);
   await expect(page.locator('#roads')).toContainText('0 tiles paved');
-  for (const [name, x, y] of [[/^Farm/, 11.5, 9.5], [/^Entertainment/, 19.5, 9.5]] as const) {
+  for (const [name, x, y] of [[/^Farm/, 12, 10], [/^Entertainment/, 20, 10]] as const) {
     await page.getByRole('button', { name }).click();
     const at = await tile(page, x, y);
     await page.mouse.click(at.x, at.y);
@@ -138,7 +140,7 @@ test('a stalled colony names its problems, their causes and where to act', async
   await page.clock.install();
   await begin(page);
   await expect(page.locator('#alerts')).toContainText('No current problems');
-  for (const [name, x, y] of [[/^Farm/, 11.5, 9.5], [/^Entertainment/, 19.5, 9.5], [/^Habitation/, 15.5, 16.5]] as const) {
+  for (const [name, x, y] of [[/^Farm/, 12, 10], [/^Entertainment/, 20, 10], [/^Habitation/, 16, 17]] as const) {
     await page.getByRole('button', { name }).click();
     const at = await tile(page, x, y);
     await page.mouse.click(at.x, at.y);
@@ -235,5 +237,64 @@ test('time waits for the introduction, and help pauses and resumes', async ({ pa
   await page.getByRole('dialog').getByRole('button', { name: /Start the colony|Back to the game/ }).click();
   await expect(clock).not.toHaveText(held!);
   await expect(page.getByRole('button', { name: '3×' })).toHaveAttribute('aria-pressed', 'true');
+  expect(errors).toEqual([]);
+});
+
+test('the map explains itself before and after a click', async ({ page }) => {
+  const errors = watchErrors(page);
+  await begin(page);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  const note = page.locator('#pointer-note');
+  const at = async (x: number, y: number) => { const p = await tile(page, x, y); await page.mouse.move(p.x, p.y); };
+  const click = async (x: number, y: number) => { const p = await tile(page, x, y); await page.mouse.click(p.x, p.y); };
+
+  // The starting deposit covers tiles 24-26 across and 5-7 down; its mine fills the top left.
+  await page.getByRole('button', { name: /^Mine/ }).click();
+  await at(5, 20);
+  await expect(note).toHaveText('Mines must cover an ore deposit.');
+  await at(27, 8);
+  await expect(note).toContainText('25% on ore: up to 1.5 minerals an hour, of a possible 6.');
+  await expect(note).toContainText('Minerals are ready.');
+  await page.screenshot({ path: 'test-results/preview.png' });
+  await click(27, 8);
+  await page.getByRole('button', { name: /^Entertainment/ }).click();
+  await click(20, 10);
+  await page.getByRole('button', { name: /^Habitation/ }).click();
+  await at(4, 19);
+  await expect(note).toContainText('Will wait: 40 more minerals needed first.');
+  await click(4, 19);
+  await expect(page.locator('#message')).toContainText('It will wait for 40 more minerals.');
+  // Time must pass for minerals to be allocated.
+  await page.getByRole('button', { name: '1×', exact: true }).click();
+  await expect(page.locator('.stat', { hasText: 'Minerals' })).toContainText('Minerals 0');
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await at(4, 19);
+  await expect(note).toContainText('Waiting for minerals: first in line');
+  await page.screenshot({ path: 'test-results/sites.png' });
+
+  await click(20, 10);
+  await expect(page.locator('#inspector')).toContainText('Cancelling returns 50 of 50 minerals.');
+  await page.getByRole('button', { name: 'Cancel construction' }).click();
+  await expect(page.locator('#message')).toContainText('50 minerals returned');
+
+  // An occupied building stays selectable at its centre and lists who is there.
+  await page.getByRole('button', { name: '3×' }).click();
+  await expect(page.locator('#economy .staff').first()).toHaveText(/[12] of 2 filled/);
+  await page.waitForTimeout(1500);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await click(20, 13);
+  await expect(page.locator('#details h2')).toHaveText('Oxygen generator');
+  const worker = page.locator('#occupants button').first();
+  const name = await worker.locator('b').textContent();
+  await page.screenshot({ path: 'test-results/occupants.png' });
+  await worker.click();
+  await expect(page.locator('#details h2')).toHaveText(name!);
+
+  // Anyone can be found without catching them on the map.
+  await page.getByRole('button', { name: 'Colonists' }).click();
+  await expect(page.locator('#roster button')).toHaveCount(8);
+  await page.locator('#roster button', { hasText: 'Hugo' }).click();
+  await expect(page.locator('#details h2')).toHaveText('Hugo');
+  await page.screenshot({ path: 'test-results/roster.png' });
   expect(errors).toEqual([]);
 });
