@@ -54,8 +54,8 @@ Resource transport (stock is colony-wide), spending priorities, emigration, save
 ## Known issues
 
 - Without entertainment, savings stop people working. With meals at the old price of 10, oxygen first ran out around
-  day 3 (seed 1, farm-only opening). Alerts now explain this. Meals at 20 credits prevented it
-  over 90 days with nothing built (seed 1); other openings are untested.
+  day 3 (seed 1, farm-only opening). Alerts now explain this. Prices and openings compared
+  so far are in DECISIONS.md.
 - A neglected colony may never build roads, because minerals stay at the reserve. The Growth and roads report says so.
 - At the new meal price a colony where nothing is built still runs short eventually (from about day 36), and average
   happiness is a few points lower than before. Both were expected. Several older tests pin meals at 10 credits, because
