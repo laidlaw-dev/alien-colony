@@ -2,9 +2,8 @@
 
 ## Current state (session 3, 2026-12-28)
 
-Milestones 1 and 2 are complete. Stages 1 (layout and controls), 2 (alerts and causes), 3
-(trends, reasons, history) and 4 (placement and feedback) of the plan in USABILITY_AUDIT.md are done, as is the paused start with an introduction and
-Help button from stage 5. All were approved by the owner on 2026-12-28. The rest of stage 5 is not started.
+Milestones 1 and 2 are complete. All five stages of the interface plan in USABILITY_AUDIT.md
+are done, approved by the owner on 2026-12-28. Meals now start at 15 credits (see DECISIONS.md).
 
 ### Implemented and verified by automated tests
 
@@ -25,6 +24,8 @@ Help button from stage 5. All were approved by the owner on 2026-12-28. The rest
 - Trends match actual stock changes; colonists' reasons name the deciding factor; history combines repeated shortages
   over 25 days without losing any (seed 1).
 - Promised refunds equal actual refunds; predicted waits count sites already in line.
+- The standard opening completes and grows to 12 colonists unaided within 40 days (seeds 11 to 13).
+- In Chrome: starting, building and inspecting by keyboard alone, shortcuts, and the warning before leaving.
 - In Chrome: ore coverage, refusals and waits shown beside the pointer; site states; occupied buildings selectable at
   their centre; colonists selectable from a building's occupants or the Colonists report.
 - In Chrome: introduction holds time still, Help pauses and resumes at the same speed, history filters, the calculation
@@ -36,6 +37,8 @@ Help button from stage 5. All were approved by the owner on 2026-12-28. The rest
 
 ### Implemented but not covered by tests
 
+- Colonist shapes by happiness (squares seen in Chrome, circles too; triangles only in the legend).
+- Screen readers, and browsers other than Chrome, have not been tried. Nor has anyone new to the game.
 - Clicking colonists while they walk. The click area was widened from 0.6 to 0.8 tiles, but at 10x they still move too
   fast to catch reliably, so the Colonists report is the dependable route.
 - Food and happiness alerts in the browser; reports other than History and Problems.
@@ -50,12 +53,13 @@ Resource transport (stock is colony-wide), spending priorities, emigration, save
 
 ## Known issues
 
-- Without entertainment, savings stop people working and oxygen first runs out around day 3
-  (seed 1, farm-only opening; session 1 code does the same). Alerts now explain this. Meals at 20 credits prevented it
+- Without entertainment, savings stop people working. With meals at the old price of 10, oxygen first ran out around
+  day 3 (seed 1, farm-only opening). Alerts now explain this. Meals at 20 credits prevented it
   over 90 days with nothing built (seed 1); other openings are untested.
 - A neglected colony may never build roads, because minerals stay at the reserve. The Growth and roads report says so.
-- The standard opening still stalls, with repeated food and oxygen shortages over 30 days (seed 1), even at wage 8 and
-  prices of 16 and 13. The interface now explains it; options are in DECISIONS.md, awaiting the owner's decision.
+- At the new meal price a colony where nothing is built still runs short eventually (from about day 36), and average
+  happiness is a few points lower than before. Both were expected. Several older tests pin meals at 10 credits, because
+  they check what happens when savings build up.
 - Subsistence colonies report happiness near 70, which looks too content for people with no reserves.
 - Wages well above the default drain the treasury quickly unless prices rise too. This is intended pressure.
 - Habitation is only useful for growth; colonists never move to a closer home.
@@ -79,13 +83,12 @@ independent and can be run at the same time; the browser tests make their own bu
 Last run 2026-12-28, end of session 3:
 
 - Type check and production build: passed.
-- Simulation and interface logic tests: 61 of 61 passed.
-- Browser tests: 6 of 6 passed.
+- Simulation and interface logic tests: 62 of 62 passed.
+- Browser tests: 7 of 7 passed.
 
 ## Recommended next task
 
-Apply the owner's choice of opening balance (options in DECISIONS.md), then seek approval for the rest of audit stage 5
-(keyboard shortcuts, non-colour cues, reload warning). After the audit work comes:
+The audit work is finished. If possible, watch one or two new people play before building further. Then:
 
 Milestone 3 (resource transport), in this order:
 

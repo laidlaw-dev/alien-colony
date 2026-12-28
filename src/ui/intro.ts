@@ -1,8 +1,8 @@
 import { IMMIGRATION } from '../sim/config.ts';
 import { el } from './dom.ts';
 
-const swatch = (colour: string, text: string, round = false) =>
-  el('li', {}, Object.assign(el('i', { className: round ? 'swatch round' : 'swatch' }), { style: `background:${colour}` }), text);
+const swatch = (colour: string, text: string, shape = '') =>
+  el('li', {}, Object.assign(el('i', { className: `swatch ${shape}` }), { style: `background:${colour}` }), text);
 
 /** The introduction, shown before time starts and again whenever the player asks for help. */
 export class Intro {
@@ -34,10 +34,11 @@ export class Intro {
         swatch('#8a6a3a', 'Ore: mines must be placed on it'),
         el('li', { textContent: 'Hourglass: site waiting for minerals' }),
         el('li', { textContent: '! on a site: no builders' }),
-        swatch('#f4f1e8', 'Colonist, content', true),
-        swatch('#ffd166', 'Colonist, uneasy', true),
-        swatch('#ff5c4d', 'Colonist, unhappy', true)),
+        swatch('#f4f1e8', 'Circle: content colonist', 'round'),
+        swatch('#ffd166', 'Square: uneasy colonist', 'small'),
+        swatch('#ff5c4d', 'Triangle: unhappy colonist', 'triangle')),
       el('p', { textContent: 'Problems appear in the row under the top bar, with their causes. Click one to go to the control that matters.' }),
+      el('p', { textContent: 'Keys: Space pauses; 1, 2 and 3 set the speed; H, F, O, M and E choose a building. Arrow keys and Enter place it, or select what is on the map. Esc cancels.' }),
       el('div', { className: 'choices' }, this.stay, this.go));
     this.dialog.setAttribute('aria-labelledby', heading.id);
     this.go.onclick = () => this.dialog.close('run');
@@ -49,6 +50,8 @@ export class Intro {
     });
     document.body.append(this.dialog);
   }
+
+  get open(): boolean { return this.dialog.open; }
 
   show(): void {
     if (this.dialog.open) return;

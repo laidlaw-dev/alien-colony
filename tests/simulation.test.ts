@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { addBuilding, storageLimit } from '../src/sim/buildings.ts';
-import { BUILDINGS, MAP, MINUTES_PER_DAY, START } from '../src/sim/config.ts';
+import { BUILDINGS, IMMIGRATION, MAP, MINUTES_PER_DAY, START } from '../src/sim/config.ts';
 import { evaluateOptions } from '../src/sim/decisions.ts';
 import { averageHappiness, immigrationBlockers } from '../src/sim/immigration.ts';
-import { cancelSite, createColony, placeBuilding, setWage, step } from '../src/sim/simulation.ts';
+import { cancelSite, createColony, placeBuilding, setPrice, setWage, step } from '../src/sim/simulation.ts';
 import type { ColonyState } from '../src/sim/types.ts';
 
 function run(s: ColonyState, minutes: number, each?: () => void): void {
@@ -179,13 +179,14 @@ describe('colony dynamics', () => {
     develop(s);
     run(s, 60 * MINUTES_PER_DAY);
     expect(s.colonists.length).toBe(12);
-    expect(averageHappiness(s)).toBeGreaterThan(65);
+    expect(averageHappiness(s)).toBeGreaterThan(IMMIGRATION.minHappiness + 5);
     expect(s.stock.food).toBeGreaterThan(20);
     expect(s.stock.oxygen).toBeGreaterThan(200);
   });
 
   it.each([1, 2, 3])('neglect leads to subsistence, not collapse; entertainment restores it (seed %i)', (seed) => {
     const s = createColony(seed);
+    setPrice(s, 'meal', 10); // Cheap meals let savings build up quickly.
     run(s, 25 * MINUTES_PER_DAY);
     // Savings have dulled the incentive to work, so reserves are gone...
     expect(s.stock.oxygen).toBeLessThan(100);

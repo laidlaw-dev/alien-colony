@@ -91,8 +91,8 @@ test('colonists wear a path and pave it without being told to', async ({ page })
   await page.getByRole('button', { name: 'Pause' }).click();
   await page.clock.runFor(1000);
   await page.screenshot({ path: 'test-results/roads.png' });
-  // Meals sell at 10 credits by default, so yesterday's sales are a multiple of ten.
-  await expect(page.locator('#ledger tr', { hasText: 'Meals sold' }).locator('td').last()).toHaveText(/^[1-9]\d*0$/);
+  // Meals sell at 15 credits by default, so yesterday's sales are a multiple of five.
+  await expect(page.locator('#ledger tr', { hasText: 'Meals sold' }).locator('td').last()).toHaveText(/^[1-9]\d*[05]$/);
   const before = await page.locator('#map').screenshot();
   await page.getByRole('button', { name: 'Show traffic' }).click();
   await page.clock.runFor(100);
@@ -140,6 +140,7 @@ test('a stalled colony names its problems, their causes and where to act', async
   await page.clock.install();
   await begin(page);
   await expect(page.locator('#alerts')).toContainText('No current problems');
+  await setValue(page, 'Meal price', '10'); // The default when the audit found the stall.
   for (const [name, x, y] of [[/^Farm/, 12, 10], [/^Entertainment/, 20, 10], [/^Habitation/, 16, 17]] as const) {
     await page.getByRole('button', { name }).click();
     const at = await tile(page, x, y);
@@ -296,5 +297,56 @@ test('the map explains itself before and after a click', async ({ page }) => {
   await page.locator('#roster button', { hasText: 'Hugo' }).click();
   await expect(page.locator('#details h2')).toHaveText('Hugo');
   await page.screenshot({ path: 'test-results/roster.png' });
+  expect(errors).toEqual([]);
+});
+
+test('a colony can be started, built and inspected by keyboard, and is not lost by accident', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/?seed=1');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Enter'); // The introduction's main button has the focus.
+  await expect(page.getByRole('dialog')).toBeHidden();
+  const clock = page.locator('#clock');
+  const pressed = (name: string) => page.getByRole('button', { name, exact: true });
+  await expect(pressed('1×')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Space');
+  await expect(pressed('Pause')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('2');
+  await expect(pressed('3×')).toHaveAttribute('aria-pressed', 'true');
+
+  // Space pauses even straight after clicking a button, and resumes at the same speed.
+  await pressed('10×').click();
+  await page.keyboard.press('Space');
+  await expect(pressed('Pause')).toHaveAttribute('aria-pressed', 'true');
+  const held = await clock.textContent();
+  await page.keyboard.press('Space');
+  await expect(pressed('10×')).toHaveAttribute('aria-pressed', 'true');
+  await expect(clock).not.toHaveText(held!);
+  await page.keyboard.press('Space');
+
+  // The marker starts mid-map, over nothing; move it up and left of the houses.
+  await page.keyboard.press('f');
+  await expect(page.locator('#map')).toBeFocused();
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowLeft');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#pointer-note')).toContainText('Minerals are ready.');
+  await page.screenshot({ path: 'test-results/keyboard.png' });
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#log')).toContainText('Farm site placed');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#details h2')).toHaveText('Farm 2');
+
+  // Typing a number in a wage is not a shortcut.
+  await page.getByLabel('Builder wage', { exact: true }).focus();
+  await page.keyboard.type('12');
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Builder wage', { exact: true })).toHaveValue('12.0');
+  await expect(pressed('Pause')).toHaveAttribute('aria-pressed', 'true');
+
+  let warned = '';
+  page.once('dialog', (d) => { warned = d.type(); void d.dismiss(); });
+  await page.reload({ timeout: 2000 }).catch(() => undefined);
+  expect(warned).toBe('beforeunload');
+  await expect(page.locator('#details h2')).toHaveText('Farm 2');
   expect(errors).toEqual([]);
 });

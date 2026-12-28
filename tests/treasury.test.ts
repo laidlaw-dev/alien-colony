@@ -69,8 +69,9 @@ describe('treasury', () => {
     }
   });
 
-  it.each([1, 2, 3])('higher wages drain it at the default prices, and matching prices refill it (seed %i)', (seed) => {
+  it.each([1, 2, 3])('higher wages drain it when meals are cheap, and matching prices refill it (seed %i)', (seed) => {
     const s = colony(seed, 8);
+    setPrice(s, 'meal', 10);
     run(s, 20);
     expect(s.treasury).toBeLessThan(100);
     setPrice(s, 'meal', 16);
@@ -89,5 +90,20 @@ describe('treasury', () => {
     run(greedy, 30);
     expect(greedy.treasury).toBeGreaterThan(fair.treasury);
     expect(averageHappiness(greedy)).toBeLessThan(averageHappiness(fair) - 10);
+  });
+});
+
+describe('the opening', () => {
+  it('completes and grows at default wages and prices without further help', () => {
+    for (const seed of [11, 12, 13]) {
+      const s = createColony(seed);
+      placeBuilding(s, 'farm', 11, 9);
+      placeBuilding(s, 'entertainment', 19, 9);
+      placeBuilding(s, 'habitat', 15, 16);
+      run(s, 40);
+      expect(s.buildings.every((b) => b.status === 'active')).toBe(true);
+      expect(s.colonists.length).toBe(12);
+      expect(s.stock.food).toBeGreaterThan(1);
+    }
   });
 });

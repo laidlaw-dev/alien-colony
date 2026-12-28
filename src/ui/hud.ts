@@ -22,9 +22,16 @@ import { buildingName, doing, placeName, Reasons } from './reasons.ts';
 
 export const SPEEDS = [0, 1, 3, 10] as const;
 
+/** Keys matching SPEEDS. */
+export const SPEED_KEYS = [' ', '1', '2', '3'];
+export const BUILD_KEYS: Record<BuildingType, string> = {
+  habitat: 'H', farm: 'F', oxygen: 'O', mine: 'M', entertainment: 'E',
+};
+const keyHint = (key: string, className = '') => el('kbd', { textContent: key, className, ariaHidden: 'true' });
+
 export interface HudHandlers {
   onSpeed(speed: number): void;
-  onTool(type: BuildingType | null): void;
+  onTool(type: BuildingType | null, byKeyboard: boolean): void;
   onWage(occupation: Occupation, wage: number): void;
   onPrice(good: Good, price: number): void;
   onCancelSite(id: number): void;
@@ -136,8 +143,13 @@ export class Hud {
   constructor(state: ColonyState, handlers: HudHandlers) {
     this.state = state;
     this.handlers = handlers;
-    this.speedButtons = SPEEDS.map((n) =>
-      el('button', { textContent: n ? `${n}×` : 'Pause', onclick: () => handlers.onSpeed(n) }));
+    this.speedButtons = SPEEDS.map((n, i) => {
+      const key = n ? SPEED_KEYS[i]! : 'Space';
+      const button = el('button', { title: `Key: ${key}`, onclick: () => handlers.onSpeed(n) },
+        n ? `${n}×` : 'Pause', keyHint(key, 'wide'));
+      button.setAttribute('aria-keyshortcuts', key);
+      return button;
+    });
     byId('topbar').append(this.buildStats(), el('div', { className: 'speeds' }, ...this.speedButtons));
 
     this.allProblems = el('button', { onclick: () => this.toggleReport('problems') });
@@ -146,10 +158,11 @@ export class Hud {
     for (const type of BUILDING_TYPES) {
       const spec = BUILDINGS[type];
       const button = el('button', {
-        onclick: () => handlers.onTool(button.getAttribute('aria-pressed') === 'true' ? null : type),
-      }, el('span', { textContent: spec.label }),
+        onclick: (e) => handlers.onTool(button.getAttribute('aria-pressed') === 'true' ? null : type, e.detail === 0),
+      }, el('span', {}, spec.label, keyHint(BUILD_KEYS[type])),
       el('small', {}, `${spec.minerals} minerals, ${spec.labour}h`, el('span', { className: 'wide', textContent: ' labour' })));
       button.title = `Costs ${spec.minerals} minerals and ${spec.labour} hours of building work`;
+      button.setAttribute('aria-keyshortcuts', BUILD_KEYS[type]);
       this.tools.set(type, button);
     }
     byId('build').append(...this.tools.values());
@@ -279,7 +292,7 @@ export class Hud {
       const button = host.children[i] as HTMLButtonElement;
       button.classList.toggle('urgent', p.urgent);
       if (button.title !== p.cause) button.title = p.cause;
-      setText(button.children[0] as HTMLElement, p.title);
+      setText(button.children[0] as HTMLElement, (p.urgent ? '! ' : '') + p.title);
       setText(button.children[1] as HTMLElement, p.cause);
     });
   }
@@ -294,7 +307,7 @@ export class Hud {
     SPEEDS.forEach((speed, i) => this.speedButtons[i]!.setAttribute('aria-pressed', String(speed === view.speed)));
     for (const [type, button] of this.tools) button.setAttribute('aria-pressed', String(type === view.tool));
     const message = view.notice
-      || (view.tool ? `Click the map to place: ${BUILDINGS[view.tool].label}. Esc to stop.` : view.speed === 0 ? 'Paused. Choose a speed to let time run.' : '');
+      || (view.tool ? `Place ${BUILDINGS[view.tool].label}: click, or arrow keys and Enter. Esc to stop.` : view.speed === 0 ? 'Paused. Choose a speed to let time run.' : '');
     setText(this.message, message);
     this.message.hidden = !message;
     this.traffic.setAttribute('aria-pressed', String(view.traffic));
@@ -332,6 +345,8 @@ export class Hud {
     if (!p || !lines.length) return;
     this.draw(this.note, lines.join('\n'), () => lines.map((textContent) => el('div', { textContent })));
     this.note.classList.toggle('warning', bad);
+    // Read aloud only when steering by keyboard; with a mouse it would never stop talking.
+    this.note.ariaLive = map.usingKeyboard ? 'polite' : 'off';
     // Keep the note inside the map, clear of the pointer and of the building being placed.
     const at = map.toScreen(p);
     const gap = map.toScreen({ x: p.x + 1.4, y: p.y }).x - at.x;

@@ -3,7 +3,8 @@ import { MapView } from './render/mapView.ts';
 import { buildingById } from './sim/buildings.ts';
 import { BUILDINGS } from './sim/config.ts';
 import { cancelSite, createColony, placeBuilding, setPrice, setWage, step } from './sim/simulation.ts';
-import { Hud, type HudView } from './ui/hud.ts';
+import { BUILDING_TYPES } from './sim/types.ts';
+import { BUILD_KEYS, Hud, SPEED_KEYS, SPEEDS, type HudView } from './ui/hud.ts';
 import { mineralsShort, refund } from './ui/placement.ts';
 import { Intro } from './ui/intro.ts';
 
@@ -56,7 +57,10 @@ async function start(): Promise<void> {
   });
   const hud = new Hud(state, {
     onSpeed(speed) { view.speed = speed; hud.refresh(view); },
-    onTool: selectTool,
+    onTool(tool, byKeyboard) {
+      selectTool(tool);
+      if (tool && byKeyboard) map.focus();
+    },
     onSelect: select,
     onWage(occupation, wage) {
       setWage(state, occupation, wage);
@@ -83,11 +87,41 @@ async function start(): Promise<void> {
   const intro = new Intro((run) => { if (run) view.speed = resume; hud.refresh(view); });
   intro.show();
 
-  addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    if (view.tool) selectTool(null);
-    else hud.closeReports();
+  // A button clicked with the mouse should not keep the focus and capture the next Space.
+  addEventListener('click', (e) => {
+    if (e.detail > 0 && e.target instanceof Element) e.target.closest<HTMLElement>('button, summary')?.blur();
   });
+  let running = 1;
+  addEventListener('keydown', (e) => {
+    if (intro.open || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key === 'Escape') {
+      if (view.tool) selectTool(null);
+      else hud.closeReports();
+      return;
+    }
+    const at = e.target instanceof Element ? e.target : document.body;
+    if (at.matches('input') || e.repeat) return;
+    if (e.key === ' ') {
+      if (at.matches('button, summary')) return;
+      e.preventDefault();
+      if (view.speed) running = view.speed;
+      view.speed = view.speed ? 0 : running;
+      hud.refresh(view);
+      return;
+    }
+    const speed = SPEED_KEYS.indexOf(e.key);
+    if (speed > 0) {
+      view.speed = SPEEDS[speed]!;
+      hud.refresh(view);
+    }
+    const type = BUILDING_TYPES.find((t) => BUILD_KEYS[t] === e.key.toUpperCase());
+    if (type) {
+      selectTool(view.tool === type ? null : type);
+      if (view.tool) map.focus();
+    }
+  });
+  // There are no saves yet, so leaving loses the colony.
+  addEventListener('beforeunload', (e) => { if (state.minute > 0) e.preventDefault(); });
   hud.refresh(view);
 
   let last = performance.now();

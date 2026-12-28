@@ -1,11 +1,12 @@
 import { expect, it } from 'vitest';
 import { MINUTES_PER_DAY } from '../src/sim/config.ts';
-import { createColony, placeBuilding, step } from '../src/sim/simulation.ts';
+import { createColony, placeBuilding, setPrice, step } from '../src/sim/simulation.ts';
 import { ProblemTracker } from '../src/ui/advice.ts';
 import { describeItem, History } from '../src/ui/history.ts';
 
 it('combines repeated shortages and keeps early events the simulation has forgotten', () => {
   const s = createColony(1);
+  setPrice(s, 'meal', 10); // Cheap meals let savings build up, which stalls the colony.
   placeBuilding(s, 'farm', 11, 9);
   placeBuilding(s, 'entertainment', 19, 9);
   placeBuilding(s, 'habitat', 15, 16);

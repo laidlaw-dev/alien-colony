@@ -15,8 +15,8 @@
 
 1. **Closed money supply.** The treasury starts with 3000 credits and recovers wages through sales.
 2. **No deaths or emigration.** Starvation causes exhaustion and misery. *Needs owner's view.*
-3. **The player sets meal and entertainment prices** (0 to 60 credits, starting at 10 and 8). Approved by the
-   owner on 2026-12-26 as an addition to SPEC.md, because fixed prices could not balance higher wages.
+3. **The player sets meal and entertainment prices** (0 to 60 credits, starting at 15 and 8; meals started at 10
+   until 2026-12-28). Approved by the owner on 2026-12-26 as an addition to SPEC.md, because fixed prices could not balance higher wages.
 4. **Food is eaten at farms**, as the specification lists no shop or canteen.
 5. **Mines must cover ore**; output scales with coverage. This makes location matter.
 6. **Employment is chosen per shift**, so wage changes act quickly.
@@ -49,10 +49,12 @@
   Overcharging fills the treasury but leaves colonists hungry: meals at 30 with wage 5 held happiness near 54.
   At wage 20 even high prices barely keep up in the first weeks.
 
-## Balance options for the opening (session 3, awaiting the owner's choice)
+## Balance options for the opening (session 3)
+
+**The owner chose option A on 2026-12-28.** Meals now start at 15 credits. The figures below predate the change.
 
 The standard opening (farm, entertainment, habitation, default wages) usually stalls if the player then does nothing.
-Means over seeds 11 to 16 for 90 days; "short" is hours a day without food. Nothing has been changed.
+Means over seeds 11 to 16 for 90 days; "short" is hours a day without food.
 
 | Option | Opening left alone: finished, short, colonists | Nothing built: short, first shortage | Player following alerts |
 |---|---|---|---|

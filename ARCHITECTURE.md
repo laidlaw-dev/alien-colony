@@ -87,6 +87,9 @@ needs and savings move on afterwards. `history.ts` follows the simulation's 60-e
 text, so **changing log wording in `simulation.ts` may need a change there** (covered by a test). History and reasons
 live only in the interface and will need rebuilding or storing when saves are added.
 
+Keyboard: `main.ts` handles shortcuts; the map element takes focus and moves a marker with the arrow keys, using the
+same `choose` path as a click. Buttons clicked with the mouse give up focus so that Space always pauses.
+
 The game starts paused behind the introduction; Help reopens it and pauses.
 
 `hud.ts` rebuilds a readout only when its content changes, and reuses alert buttons so a refresh cannot swallow a click.

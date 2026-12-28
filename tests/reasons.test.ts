@@ -26,11 +26,11 @@ describe('colonist reasons', () => {
     expect(tired.why).toContain('With leisure at 5 of 100');
 
     const hungry = ask(me({ energy: 20, leisure: 70, credits: 60 }));
-    expect(hungry).toEqual({ kind: 'eat', why: 'With energy at 20 of 100, a meal is worth its price of 10 credits.' });
+    expect(hungry).toEqual({ kind: 'eat', why: 'With energy at 20 of 100, a meal is worth its price of 15 credits.' });
 
     const starving = ask(me({ energy: 5, leisure: 60, credits: 0 }));
     expect(starving.why).toContain('Too weak to work');
-    expect(starving.why).toContain('cannot afford a meal at 10');
+    expect(starving.why).toContain('cannot afford a meal at 15');
 
     const paid = ask((s) => { me({ energy: 90, leisure: 70, credits: 0 })(s); setWage(s, 'miner', 20); });
     expect(paid).toEqual({ kind: 'work', why: 'It pays 20 an hour, more than any other open job.' });

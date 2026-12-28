@@ -18,6 +18,7 @@ describe('problems', () => {
 
   it('name missing builders and miners in the stalled opening from the audit', () => {
     const s = createColony(1);
+    setPrice(s, 'meal', 10); // The default when the audit was made.
     placeBuilding(s, 'farm', 11, 9);
     placeBuilding(s, 'entertainment', 19, 9);
     placeBuilding(s, 'habitat', 15, 16);

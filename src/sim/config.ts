@@ -49,7 +49,7 @@ export const START = {
   treasury: 3000,
   colonistCredits: 60,
   wage: 5,
-  prices: { meal: 10, entertainment: 8 },
+  prices: { meal: 15, entertainment: 8 },
   stock: { oxygen: 350, food: 40, minerals: 80 },
 } as const;
 

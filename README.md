@@ -15,3 +15,5 @@ colonist to see why they made their latest choice. Early on, watch savings: peop
 plenty of credits stop working, so give them somewhere to spend. Sales are the
 treasury's only income, so if you raise wages, raise prices too. Roads appear by
 themselves where people walk most; **Show traffic** reveals where that is.
+
+Keys: Space pauses, 1 to 3 set the speed, H F O M E choose a building, arrow keys and Enter place or select, Esc cancels.

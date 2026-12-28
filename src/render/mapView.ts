@@ -41,11 +41,15 @@ export class MapView {
   private readonly ghost = new Graphics();
   private readonly shown = new Map<number, { x: number; y: number }>();
   private pointer: Vec | null = null;
+  /** The marker is being moved with the arrow keys rather than the mouse. */
+  private byKeyboard = false;
   private state: ColonyState;
   private readonly app: Application;
   private readonly handlers: MapHandlers;
+  private readonly host: HTMLElement;
 
-  private constructor(app: Application, state: ColonyState, handlers: MapHandlers) {
+  private constructor(app: Application, host: HTMLElement, state: ColonyState, handlers: MapHandlers) {
+    this.host = host;
     this.app = app;
     this.state = state;
     this.handlers = handlers;
@@ -62,7 +66,7 @@ export class MapView {
       resolution: window.devicePixelRatio || 1, autoStart: false,
     });
     host.appendChild(app.canvas);
-    return new MapView(app, state, handlers);
+    return new MapView(app, host, state, handlers);
   }
 
   private drawGround(): Graphics {
@@ -88,18 +92,56 @@ export class MapView {
 
   private listen(): void {
     const canvas = this.app.canvas;
-    canvas.addEventListener('pointermove', (e) => { this.pointer = this.tileAt(e); });
-    canvas.addEventListener('pointerleave', () => { this.pointer = null; });
+    canvas.addEventListener('pointermove', (e) => {
+      this.pointer = this.tileAt(e);
+      this.byKeyboard = false;
+    });
+    canvas.addEventListener('pointerleave', () => { if (!this.byKeyboard) this.pointer = null; });
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       const p = this.tileAt(e);
-      if (this.placing) {
-        const at = siteAt(p);
-        this.handlers.onPlace(at.x, at.y);
-      }
-      else this.handlers.onSelect(this.pick(p.x, p.y));
+      this.choose(p);
+    });
+    this.host.addEventListener('keydown', (e) => {
+      const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (e.ctrlKey || e.altKey || e.metaKey || !(move || e.key === 'Enter')) return;
+      e.preventDefault();
+      const p = this.showMarker();
+      if (move) {
+        this.pointer = {
+          x: Math.max(0.5, Math.min(MAP.width - 0.5, p.x + move[0]!)),
+          y: Math.max(0.5, Math.min(MAP.height - 0.5, p.y + move[1]!)),
+        };
+      } else this.choose(p);
+    });
+    this.host.addEventListener('blur', () => {
+      if (this.byKeyboard) this.pointer = null;
+      this.byKeyboard = false;
     });
   }
+
+  private choose(p: Vec): void {
+    if (this.placing) {
+      const at = siteAt(p);
+      this.handlers.onPlace(at.x, at.y);
+    } else this.handlers.onSelect(this.pick(p.x, p.y));
+  }
+
+  /** Bring the keyboard marker up where the pointer was, or mid-map, on a tile centre. */
+  private showMarker(): Vec {
+    this.byKeyboard = true;
+    const p = this.pointer ?? { x: MAP.width / 2, y: MAP.height / 2 };
+    this.pointer = { x: Math.floor(p.x) + 0.5, y: Math.floor(p.y) + 0.5 };
+    return this.pointer;
+  }
+
+  /** Hand the arrow keys to the map. */
+  focus(): void {
+    this.host.focus();
+    this.showMarker();
+  }
+
+  get usingKeyboard(): boolean { return this.byKeyboard; }
 
   private pick(x: number, y: number): Selection {
     const b = this.state.buildings.find(
@@ -258,7 +300,12 @@ export class MapView {
 
       const colour = c.happiness >= 65 ? 0xf4f1e8 : c.happiness >= 45 ? 0xffd166 : 0xff5c4d;
       const selected = this.selection?.kind === 'colonist' && this.selection.id === c.id;
-      g.circle(p.x * TILE, p.y * TILE, selected ? 7 : 4.5).fill(colour)
+      const [cx, cy, r] = [p.x * TILE, p.y * TILE, selected ? 7 : 4.5];
+      // Shape repeats what colour says: circle content, square uneasy, triangle unhappy.
+      if (c.happiness >= 65) g.circle(cx, cy, r);
+      else if (c.happiness >= 45) g.rect(cx - r * 0.9, cy - r * 0.9, r * 1.8, r * 1.8);
+      else g.poly([cx, cy - r * 1.25, cx + r * 1.15, cy + r * 0.85, cx - r * 1.15, cy + r * 0.85]);
+      g.fill(colour)
         .stroke({ width: selected ? 2.5 : 1, color: selected ? 0x2f7bff : 0x201510 });
       if (hovered?.kind === 'colonist' && hovered.id === c.id && !selected) {
         g.circle(p.x * TILE, p.y * TILE, 8).stroke({ width: 2, color: 0xffffff });
@@ -268,7 +315,14 @@ export class MapView {
 
   private drawGhost(): void {
     const g = this.ghost.clear();
-    if (!this.placing || !this.pointer) return;
+    if (!this.pointer) return;
+    if (!this.placing) {
+      if (this.byKeyboard) {
+        const [tx, ty] = [Math.floor(this.pointer.x) * TILE, Math.floor(this.pointer.y) * TILE];
+        g.rect(tx, ty, TILE, TILE).stroke({ width: 2, color: 0xffc07a });
+      }
+      return;
+    }
     const { x, y } = siteAt(this.pointer);
     const ok = canPlace(this.state, this.placing, x, y).ok;
     g.rect(x * TILE, y * TILE, BUILDING_SIZE * TILE, BUILDING_SIZE * TILE)

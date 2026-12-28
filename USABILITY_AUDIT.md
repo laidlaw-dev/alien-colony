@@ -2,8 +2,8 @@
 
 Audited 2026-12-28 at commit `c9d4aca`. The findings describe the game as it was then.
 
-**Status:** structure approved 2026-12-28. Stages 1 to 4 are implemented, with the introduction, legend
-and paused start from stage 5. The rest of stage 5 is not started.
+**Status:** all five stages were approved and implemented by 2026-12-28. The recommended trial with new players has
+not been done.
 
 ## Executive summary
 
