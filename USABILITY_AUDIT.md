@@ -232,7 +232,7 @@ working?" without inspecting people one at a time.
 **Consequence.** Players can unknowingly build a mine at half output, or queue work the colony cannot supply.
 
 **Recommendation.** Show ore coverage and output, the reason for any refusal, and expected waiting beside the preview.
-Centre it on the pointer. On touch, tap to preview and tap again to confirm.
+Centre it on the pointer. Touch input needs no work, as the target is desktops and laptops.
 
 #### M10. Layout suits only large windows
 
@@ -249,10 +249,10 @@ Centre it on the pointer. On touch, tap to preview and tap again to confirm.
 At 1024 pixels wide and below, the header wraps to two rows. At 1280×800, bands above and below the map are unused
 while the panel overflows. Live resizing itself worked correctly.
 
-**Consequence.** Ordinary laptop windows, or higher browser zoom, hide sections. Small windows make the map unusable.
+**Consequence.** Ordinary laptop windows, or higher browser zoom, hide sections.
 
-**Recommendation.** Support 1024×640 and above fully, and turn the side panel into a drawer below that. Use the
-empty space beneath the map. Zooming and panning the map would be a new feature, so I have left it out.
+**Recommendation.** Support desktop and laptop windows of 1024×640 and above. Smaller screens are out of scope (owner's
+decision, 2026-12-28), so the two smallest sizes above are for information only. Use the empty space beneath the map. Zooming and panning the map would be a new feature, so I have left it out.
 
 #### M11. Moving colonists are hard to select (inferred)
 
@@ -350,7 +350,7 @@ code (`src/ui`, `src/render`, `src/main.ts`, `src/style.css`, `index.html`).
 | 1. Structure and controls | New regions, step controls, fixed details region, reports drawer | M1, M2, M3, M10, N4 | Browser tests at four window sizes: controls stay visible with full history; exact wages can be entered |
 | 2. Alerts and causes | Tested functions that turn game state into problems and causes; alert row; site statuses; colony activity summary | C1, C2, part of M6 | Replay the stalled opening: the alert must name missing miners and builders |
 | 3. Meaningful information | Trends, time remaining, plain-language reasons, combined history | M6, M7, M8, N1, N5 | Tests on known states; repeated oxygen events appear as one entry |
-| 4. Building and feedback | Preview facts, messages at the pointer, refund text, site appearance, selection help | M5, M9, M11 | Browser tests for partial ore, refusal and touch; measure selection of moving colonists |
+| 4. Building and feedback | Preview facts, messages at the pointer, refund text, site appearance, selection help | M5, M9, M11 | Browser tests for partial ore and refusal; measure selection of moving colonists |
 | 5. Guidance and access | Introduction, legend, building purposes, shortcuts, non-colour cues, reload warning | M4, M12, N2, N3 | Complete a first build with the keyboard; **watch one or two new people play** |
 
 Structure comes first, although the Critical findings are in stage 2, because alerts need somewhere permanent to go. If
@@ -364,7 +364,8 @@ confirm that with the existing determinism tests, and ask you first.
 ## Decisions for you
 
 1. **Do you approve the overall structure**, including a somewhat smaller map on wide windows?
-2. **Is 1024×640 an acceptable minimum** for the full layout? Phones would not be a target.
+2. **Minimum size: answered 2026-12-28.** The target is desktops and laptops; phones and other small screens need not be
+   supported. I will use 1024×640 as the working minimum.
 3. **Should the game start paused** with an introduction? I recommend it. It changes the opening, not the mechanics.
 
 One matter is outside this audit: the standard opening stalls at default wages. Better explanation will make that

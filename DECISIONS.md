@@ -8,6 +8,8 @@
 4. **Browser test uses installed Google Chrome**, avoiding a Playwright browser download.
 5. **Cost fields per destination, not A\* per trip.** Every decision compares travel time to every
    option, so one cached field per place is cheaper and keeps estimates and routes consistent.
+6. **Desktops and laptops are the target.** Phones and other small screens need not be supported (owner,
+   2026-12-28). The working minimum window is 1024×640.
 
 ## Game assumptions (not stated in SPEC.md)
 
