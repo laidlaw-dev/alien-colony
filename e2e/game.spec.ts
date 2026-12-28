@@ -17,6 +17,12 @@ function watchErrors(page: Page): string[] {
   return errors;
 }
 
+async function setValue(page: Page, label: string, value: string) {
+  const input = page.getByLabel(label, { exact: true });
+  await input.fill(value);
+  await input.press('Enter');
+}
+
 test.describe.configure({ mode: 'parallel' });
 
 test('player can build, set wages and watch colonists complete the work', async ({ page }) => {
@@ -39,14 +45,13 @@ test('player can build, set wages and watch colonists complete the work', async 
   await expect(page.locator('#log')).toContainText('Farm designated');
 
   await page.mouse.click(free.x, free.y);
-  await expect(page.locator('#inspector')).toContainText('Farm');
+  await expect(page.locator('#details')).toContainText('Farm');
   await expect(page.getByRole('button', { name: 'Cancel construction' })).toBeVisible();
 
-  await page.getByLabel('Builder wage').fill('12');
-  await expect(page.locator('#panel')).toContainText('12.0 cr/h');
-
-  await page.getByLabel('Meal price').fill('17');
-  await expect(page.locator('#panel')).toContainText('17 cr');
+  await setValue(page, 'Builder wage', '12');
+  await expect(page.getByLabel('Builder wage', { exact: true })).toHaveValue('12.0');
+  await setValue(page, 'Meal price', '17');
+  await expect(page.getByLabel('Meal price', { exact: true })).toHaveValue('17');
 
   await page.getByRole('button', { name: '10×' }).click();
   await expect(page.locator('#log')).toContainText('Farm completed', { timeout: 25_000 });
@@ -67,7 +72,7 @@ test('colonists wear a path and pave it without being told to', async ({ page })
     const at = await tile(page, x, y);
     await page.mouse.click(at.x, at.y);
   }
-  await page.getByLabel('Builder wage').fill('12');
+  await setValue(page, 'Builder wage', '12');
   await page.getByRole('button', { name: '10×' }).click();
   await expect(async () => {
     await page.clock.runFor(5000);
@@ -86,5 +91,91 @@ test('colonists wear a path and pave it without being told to', async ({ page })
   await expect(page.getByRole('button', { name: 'Show traffic' })).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: 'test-results/traffic.png' });
   expect((await page.locator('#map').screenshot()).equals(before)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('wages can be typed, stepped and abandoned exactly', async ({ page }) => {
+  await page.goto('/?seed=1');
+  const wage = page.getByLabel('Farmer wage', { exact: true });
+  await page.getByRole('button', { name: 'Raise Farmer wage' }).click();
+  await expect(wage).toHaveValue('5.5');
+  await page.getByRole('button', { name: 'Lower Farmer wage' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(wage).toHaveValue('5.0');
+
+  await setValue(page, 'Farmer wage', '7.3');
+  await expect(wage).toHaveValue('7.5');
+  await setValue(page, 'Farmer wage', '99');
+  await expect(wage).toHaveValue('30.0');
+  await setValue(page, 'Farmer wage', '');
+  await expect(wage).toHaveValue('30.0');
+  await wage.fill('3');
+  await page.keyboard.press('Escape');
+  await expect(wage).toHaveValue('30.0');
+  await page.mouse.wheel(0, 300);
+  await expect(wage).toHaveValue('30.0');
+
+  // Holding a button repeats until it is released.
+  const lower = (await page.getByRole('button', { name: 'Lower Meal price' }).boundingBox())!;
+  await page.mouse.move(lower.x + 10, lower.y + 10);
+  await page.mouse.down();
+  await expect.poll(async () => Number(await page.getByLabel('Meal price', { exact: true }).inputValue())).toBeLessThan(8);
+  await page.mouse.up();
+  const held = await page.getByLabel('Meal price', { exact: true }).inputValue();
+  await page.waitForTimeout(400);
+  await expect(page.getByLabel('Meal price', { exact: true })).toHaveValue(held);
+});
+
+test('a stalled colony names its problems, their causes and where to act', async ({ page }) => {
+  test.setTimeout(60_000);
+  const errors = watchErrors(page);
+  await page.clock.install();
+  await page.goto('/?seed=1');
+  await expect(page.locator('#alerts')).toContainText('No current problems');
+  for (const [name, x, y] of [[/^Farm/, 11.5, 9.5], [/^Entertainment/, 19.5, 9.5], [/^Habitation/, 15.5, 16.5]] as const) {
+    await page.getByRole('button', { name }).click();
+    const at = await tile(page, x, y);
+    await page.mouse.click(at.x, at.y);
+  }
+  await page.getByRole('button', { name: '10×' }).click();
+  await expect(async () => {
+    await page.clock.runFor(2000);
+    await expect(page.locator('#problems')).toContainText('no builders', { timeout: 100 });
+    await expect(page.locator('#problems')).toContainText('No miners are working', { timeout: 100 });
+    await expect(page.locator('#problems')).toContainText('Oxygen', { timeout: 100 });
+  }).toPass({ timeout: 50_000, intervals: [0] });
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.clock.runFor(300);
+
+  // At every supported size all controls stay on screen, even with a report open.
+  await page.getByRole('button', { name: 'History' }).click();
+  for (const [width, height] of [[1024, 640], [1280, 800], [1366, 768], [1920, 1080]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.clock.runFor(300);
+    // Each control must be fully inside the window and be what a click at its centre would reach.
+    const unreachable = await page.evaluate(() => {
+      const controls = 'header button, #alerts button, #build button, #economy button, #economy input, footer button';
+      return [...document.querySelectorAll<HTMLElement>(controls)].filter((e) => {
+        const b = e.getBoundingClientRect();
+        const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+        return b.x < 0 || b.y < 0 || b.right > innerWidth || b.bottom > innerHeight || !hit || !e.contains(hit);
+      }).map((e) => e.ariaLabel ?? e.textContent);
+    });
+    expect(unreachable).toEqual([]);
+    const clipped = await page.evaluate(() => [...document.querySelectorAll('header, .stats, .staff, #build button, #build small, #economy .setting')]
+      .filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.textContent));
+    expect(clipped).toEqual([]);
+    await page.screenshot({ path: `test-results/stall-${width}.png` });
+  }
+
+  await page.getByRole('button', { name: /^All problems/ }).click();
+  await page.locator('#problems button', { hasText: 'no builders' }).click();
+  await expect(page.getByLabel('Builder wage', { exact: true })).toBeFocused();
+  await page.screenshot({ path: 'test-results/problems.png' });
+  await page.getByRole('button', { name: /^All problems/ }).click();
+  const site = await tile(page, 19.2, 10.8);
+  await page.mouse.click(site.x, site.y);
+  await expect(page.locator('#inspector')).toContainText('no builders');
+  await page.screenshot({ path: 'test-results/site.png' });
   expect(errors).toEqual([]);
 });

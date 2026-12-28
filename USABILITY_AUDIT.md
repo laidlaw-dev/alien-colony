@@ -1,6 +1,8 @@
 # Usability Audit
 
-Audited 2026-12-28 at commit `c9d4aca`. No game code was changed.
+Audited 2026-12-28 at commit `c9d4aca`. The findings describe the game as it was then.
+
+**Status:** structure approved 2026-12-28. Stages 1 and 2 are implemented; stages 3 to 5 are not started.
 
 ## Executive summary
 
@@ -363,7 +365,7 @@ confirm that with the existing determinism tests, and ask you first.
 
 ## Decisions for you
 
-1. **Do you approve the overall structure**, including a somewhat smaller map on wide windows?
+1. **Overall structure: approved 2026-12-28.**
 2. **Minimum size: answered 2026-12-28.** The target is desktops and laptops; phones and other small screens need not be
    supported. I will use 1024×640 as the working minimum.
 3. **Should the game start paused** with an introduction? I recommend it. It changes the opening, not the mechanics.

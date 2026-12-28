@@ -8,10 +8,23 @@
   </head>
   <body>
     <header id="topbar"></header>
+    <section id="alerts" aria-label="Current problems"></section>
     <main>
-      <section id="map" aria-label="Colony map"></section>
-      <aside id="panel"></aside>
+      <div id="field">
+        <div id="stage">
+          <section id="map" aria-label="Colony map"></section>
+          <p id="message" role="status"></p>
+          <div id="map-tools"></div>
+          <section id="reports" aria-label="Reports" hidden></section>
+        </div>
+        <nav id="build" aria-label="Build"></nav>
+      </div>
+      <aside id="panel">
+        <section id="economy" aria-label="Wages and prices"></section>
+        <section id="details" aria-label="Details"></section>
+      </aside>
     </main>
+    <footer id="footer"></footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

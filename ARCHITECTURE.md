@@ -6,7 +6,7 @@ Three layers, with dependencies pointing only towards the simulation:
 |---|---|---|
 | Simulation | `src/sim/` | All rules. Pure TypeScript, deterministic, no DOM, timers or `Math.random` |
 | Rendering | `src/render/mapView.ts` | PixiJS drawing, pointer input to callbacks |
-| Interface | `src/ui/hud.ts` | DOM controls and readouts |
+| Interface | `src/ui/` | DOM controls and readouts (`hud.ts`, `controls.ts`), problems and causes (`advice.ts`) |
 
 `src/main.ts` wires them together and owns the clock. `tsconfig.sim.json` compiles
 `src/sim` without DOM or Node types, so a browser dependency there fails the build.
@@ -69,6 +69,20 @@ Credits are conserved: the treasury pays wages, and colonists pay for food and
 entertainment. Only immigrants bring new credits in.
 The player sets both wages and prices. `ledgerToday` and `ledgerYesterday` record sales and wages,
 and must account for every change in the treasury (tested).
+
+## Interface
+
+The screen is divided by how often things are needed: status and speed (top bar), current problems (alert row),
+building (bar beneath the map), wages and prices (upper side panel), details of the selection or colony (lower side
+panel), and occasional reports (drawer over the map). Rows have fixed heights and only details and reports scroll, so
+controls never move or leave the screen at 1024x640 and above.
+
+`advice.ts` has no DOM and is unit tested. It explains idle workplaces by running `evaluateOptions`, the colonists'
+own scoring, for everyone as if they chose now, and again with a newcomer's savings to see whether wealth is the reason.
+**Do not add separate rules for motives there**, or explanations will drift from behaviour. `ProblemTracker` reports
+staffing gaps only after six simulated hours, because gaps between shifts are normal.
+
+`hud.ts` rebuilds a readout only when its content changes, and reuses alert buttons so a refresh cannot swallow a click.
 
 ## Where planned features attach
 

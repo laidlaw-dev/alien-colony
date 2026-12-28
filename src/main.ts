@@ -23,6 +23,12 @@ async function start(): Promise<void> {
     hud.refresh(view);
   };
 
+  const select = (selection: HudView['selection']) => {
+    view.selection = selection;
+    map.selection = selection;
+    hud.refresh(view);
+  };
+
   const map = await MapView.create(document.querySelector<HTMLElement>('#map')!, state, {
     onPlace(x, y) {
       const result = placeBuilding(state, view.tool!, x, y);
@@ -30,21 +36,22 @@ async function start(): Promise<void> {
       else view.message = result.reason;
       hud.refresh(view);
     },
-    onSelect(selection) {
-      view.selection = selection;
-      map.selection = selection;
-      hud.refresh(view);
-    },
+    onSelect: select,
   });
-  const hud = new Hud(document.querySelector<HTMLElement>('#topbar')!, document.querySelector<HTMLElement>('#panel')!, state, {
+  const hud = new Hud(state, {
     onSpeed(speed) { view.speed = speed; hud.refresh(view); },
     onTool: selectTool,
+    onSelect: select,
     onWage(occupation, wage) { setWage(state, occupation, wage); hud.refresh(view); },
     onPrice(good, price) { setPrice(state, good, price); hud.refresh(view); },
     onTraffic(show) { view.traffic = show; map.showTraffic = show; hud.refresh(view); },
     onCancelSite(id) { cancelSite(state, id); hud.refresh(view); },
   });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') selectTool(null); });
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (view.tool) selectTool(null);
+    else hud.closeReports();
+  });
   hud.refresh(view);
 
   let last = performance.now();

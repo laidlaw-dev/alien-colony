@@ -1,8 +1,9 @@
 # Progress
 
-## Current state (session 2, 2026-12-26)
+## Current state (session 3, 2026-12-28)
 
-Milestones 1 and 2 are complete.
+Milestones 1 and 2 are complete. Stages 1 (layout and controls) and 2 (alerts and causes) of the plan in
+USABILITY_AUDIT.md are done, approved by the owner on 2026-12-28. Stages 3 to 5 are not started.
 
 ### Implemented and verified by automated tests
 
@@ -18,12 +19,16 @@ Milestones 1 and 2 are complete.
   emergence and levelling off over 80 days, and less travelling than without them (3 seeds).
 - Prices: limits, effect on choices, charging on arrival. Ledger matches the treasury. Matching prices refill
   a treasury drained by wages (3 seeds); overcharging lowers happiness.
-- In Chrome: price slider and treasury table, pause, invalid and valid placement, building inspection, wage slider, a farm built by
+- Problems and causes: the audit's stalled opening, overspending on day 1, no false treasury alarm at default wages
+  (seed 1), ordering, delay and clearing; explanations never alter the colony.
+- In Chrome: exact, stepped and held wage and price changes; alerts leading to the right wage; every control visible,
+  reachable and unclipped at 1024x640, 1280x800, 1366x768 and 1920x1080 with a report open.
+- In Chrome: price control and treasury table, pause, invalid and valid placement, building inspection, wage control, a farm built by
   colonists, roads appearing unprompted, traffic overlay, no console errors.
 
 ### Implemented but not covered by tests
 
-- Treasury warnings (days until empty, cannot cover wages).
+- Food and happiness alerts in the browser; reports other than History and Problems.
 - Colonist inspector, site cancellation button, Escape key, happiness colours, window resizing.
 - Performance with large colonies has not been measured. With 12 colonists a step takes about
   3.5 microseconds (about 2 before roads). Decisions and job counts scan all colonists and
@@ -36,10 +41,9 @@ Resource transport (stock is colony-wide), spending priorities, emigration, save
 ## Known issues
 
 - Without entertainment, savings stop people working and oxygen first runs out around day 3
-  (seed 1, farm-only opening; session 1 code does the same). The Treasury panel
-  shows savings growing, but nothing links that to people not working. Meals at 20 credits prevented it
+  (seed 1, farm-only opening; session 1 code does the same). Alerts now explain this. Meals at 20 credits prevented it
   over 90 days with nothing built (seed 1); other openings are untested.
-- A neglected colony may never build roads, because minerals stay at the reserve. The Roads panel says so.
+- A neglected colony may never build roads, because minerals stay at the reserve. The Growth and roads report says so.
 - Repeated oxygen messages can push everything else out of the event list.
 - Subsistence colonies report happiness near 70, which looks too content for people with no reserves.
 - Wages well above the default drain the treasury quickly unless prices rise too. This is intended pressure.
@@ -61,18 +65,16 @@ has been told about but has not explicitly approved.
 
 Run `npm run verify` (needs Google Chrome). Its type check, simulation tests and browser tests are
 independent and can be run at the same time; the browser tests make their own build.
-Last run 2026-12-26, end of session 2:
+Last run 2026-12-28, end of session 3:
 
 - Type check and production build: passed.
-- Simulation tests: 42 of 42 passed.
-- Browser tests: 2 of 2 passed.
+- Simulation and advice tests: 53 of 53 passed.
+- Browser tests: 4 of 4 passed.
 
 ## Recommended next task
 
-A usability audit was completed on 2026-12-28 (session 3, no code changes): see USABILITY_AUDIT.md. Its
-recommendations await the owner's approval and must not be implemented before then. Once approved, do them
-before milestone 3, in the order of the audit's implementation plan. All checks passed at the start of session 3
-(42 simulation tests, 2 browser tests).
+Ask the owner to try the new layout, then seek approval for audit stage 3 (trends, plain-language colonist reasons,
+combined history). Whether the game should start paused is still unanswered. After the audit work comes:
 
 Milestone 3 (resource transport), in this order:
 
