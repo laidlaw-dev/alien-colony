@@ -69,6 +69,11 @@ Last run 2026-12-26, end of session 2:
 
 ## Recommended next task
 
+A usability audit was completed on 2026-12-28 (session 3, no code changes): see USABILITY_AUDIT.md. Its
+recommendations await the owner's approval and must not be implemented before then. Once approved, do them
+before milestone 3, in the order of the audit's implementation plan. All checks passed at the start of session 3
+(42 simulation tests, 2 browser tests).
+
 Milestone 3 (resource transport), in this order:
 
 1. Hold stock at the buildings that produce it, keeping colony totals as a derived sum.
