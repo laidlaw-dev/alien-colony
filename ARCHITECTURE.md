@@ -6,7 +6,7 @@ Three layers, with dependencies pointing only towards the simulation:
 |---|---|---|
 | Simulation | `src/sim/` | All rules. Pure TypeScript, deterministic, no DOM, timers or `Math.random` |
 | Rendering | `src/render/mapView.ts` | PixiJS drawing, pointer input to callbacks |
-| Interface | `src/ui/` | DOM controls and readouts (`hud.ts`, `controls.ts`), problems and causes (`advice.ts`) |
+| Interface | `src/ui/` | DOM controls and readouts (`hud.ts`, `controls.ts`), problems and trends (`advice.ts`), colonists' motives (`reasons.ts`), event history (`history.ts`), introduction (`intro.ts`) |
 
 `src/main.ts` wires them together and owns the clock. `tsconfig.sim.json` compiles
 `src/sim` without DOM or Node types, so a browser dependency there fails the build.
@@ -81,6 +81,13 @@ controls never move or leave the screen at 1024x640 and above.
 own scoring, for everyone as if they chose now, and again with a newcomer's savings to see whether wealth is the reason.
 **Do not add separate rules for motives there**, or explanations will drift from behaviour. `ProblemTracker` reports
 staffing gaps only after six simulated hours, because gaps between shifts are normal.
+
+`reasons.ts` explains one colonist in words. `Reasons` records the explanation when a new plan first appears, because
+needs and savings move on afterwards. `history.ts` follows the simulation's 60-entry log, recognising shortages by their
+text, so **changing log wording in `simulation.ts` may need a change there** (covered by a test). History and reasons
+live only in the interface and will need rebuilding or storing when saves are added.
+
+The game starts paused behind the introduction; Help reopens it and pauses.
 
 `hud.ts` rebuilds a readout only when its content changes, and reuses alert buttons so a refresh cannot swallow a click.
 

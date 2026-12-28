@@ -3,7 +3,7 @@ import { MINUTES_PER_DAY } from '../src/sim/config.ts';
 import { cancelSite, createColony, placeBuilding, setPrice, setWage, step } from '../src/sim/simulation.ts';
 import { OCCUPATIONS, type ColonyState } from '../src/sim/types.ts';
 import {
-  activity, buildingStatus, currentProblems, ProblemTracker, staffing, treasuryDaysLeft, whyUnstaffed,
+  activity, buildingStatus, currentProblems, dailyChange, daysLeft, ProblemTracker, staffing, whyUnstaffed,
 } from '../src/ui/advice.ts';
 
 const ids = (s: ColonyState) => currentProblems(s).map((p) => p.id);
@@ -45,7 +45,7 @@ describe('problems', () => {
     setPrice(s, 'meal', 0);
     run(s, 0.5);
     expect(ids(s)).toContain('treasury');
-    expect(treasuryDaysLeft(s)).toBeLessThan(3);
+    expect(daysLeft(s, 'treasury')).toBeLessThan(3);
   });
 
   it('do not forecast bankruptcy at default wages', () => {
@@ -132,5 +132,24 @@ describe('reasons', () => {
     expect(staffing(s, 'miner')).toBe('storage full');
     s.buildings = s.buildings.filter((b) => b.type !== 'mine');
     expect(staffing(s, 'miner')).toBe('no workplace');
+  });
+});
+
+describe('trends', () => {
+  it('wait for evidence, then match what actually happened to every stock', () => {
+    const s = createColony(1);
+    const start = { ...s.stock, treasury: s.treasury };
+    expect(dailyChange(s, 'oxygen')).toBeNull();
+    run(s, 1.5);
+    for (const r of ['oxygen', 'food', 'minerals'] as const) {
+      expect(dailyChange(s, r)! * 1.5).toBeCloseTo(s.stock[r] - start[r], 6);
+    }
+    expect(dailyChange(s, 'treasury')! * 1.5).toBeCloseTo(s.treasury - start.treasury, 6);
+    s.yesterday.oxygen = { produced: 0, used: 0 };
+    s.today.oxygen = { produced: 0, used: 150 };
+    s.stock.oxygen = 200;
+    expect(daysLeft(s, 'oxygen')).toBeCloseTo(2);
+    s.today.oxygen = { produced: 150, used: 0 };
+    expect(daysLeft(s, 'oxygen')).toBeNull();
   });
 });

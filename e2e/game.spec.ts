@@ -17,6 +17,12 @@ function watchErrors(page: Page): string[] {
   return errors;
 }
 
+/** Open the game and dismiss the introduction. */
+async function begin(page: Page) {
+  await page.goto('/?seed=1');
+  await page.getByRole('button', { name: 'Start the colony' }).click();
+}
+
 async function setValue(page: Page, label: string, value: string) {
   const input = page.getByLabel(label, { exact: true });
   await input.fill(value);
@@ -27,7 +33,7 @@ test.describe.configure({ mode: 'parallel' });
 
 test('player can build, set wages and watch colonists complete the work', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/?seed=1');
+  await begin(page);
   await expect(page.locator('#clock')).toContainText('Day 1');
 
   await page.getByRole('button', { name: 'Pause' }).click();
@@ -42,7 +48,7 @@ test('player can build, set wages and watch colonists complete the work', async 
   await expect(page.locator('#message')).toContainText('Overlaps');
   const free = await tile(page, 11.5, 9.5);
   await page.mouse.click(free.x, free.y);
-  await expect(page.locator('#log')).toContainText('Farm designated');
+  await expect(page.locator('#log')).toContainText('Farm site placed');
 
   await page.mouse.click(free.x, free.y);
   await expect(page.locator('#details')).toContainText('Farm');
@@ -65,7 +71,7 @@ test('colonists wear a path and pave it without being told to', async ({ page })
   const errors = watchErrors(page);
   // A simulated clock drives the real frame loop, without waiting in real time.
   await page.clock.install();
-  await page.goto('/?seed=1');
+  await begin(page);
   await expect(page.locator('#roads')).toContainText('0 tiles paved');
   for (const [name, x, y] of [[/^Farm/, 11.5, 9.5], [/^Entertainment/, 19.5, 9.5]] as const) {
     await page.getByRole('button', { name }).click();
@@ -95,7 +101,7 @@ test('colonists wear a path and pave it without being told to', async ({ page })
 });
 
 test('wages can be typed, stepped and abandoned exactly', async ({ page }) => {
-  await page.goto('/?seed=1');
+  await begin(page);
   const wage = page.getByLabel('Farmer wage', { exact: true });
   await page.getByRole('button', { name: 'Raise Farmer wage' }).click();
   await expect(wage).toHaveValue('5.5');
@@ -130,7 +136,7 @@ test('a stalled colony names its problems, their causes and where to act', async
   test.setTimeout(60_000);
   const errors = watchErrors(page);
   await page.clock.install();
-  await page.goto('/?seed=1');
+  await begin(page);
   await expect(page.locator('#alerts')).toContainText('No current problems');
   for (const [name, x, y] of [[/^Farm/, 11.5, 9.5], [/^Entertainment/, 19.5, 9.5], [/^Habitation/, 15.5, 16.5]] as const) {
     await page.getByRole('button', { name }).click();
@@ -162,7 +168,7 @@ test('a stalled colony names its problems, their causes and where to act', async
       }).map((e) => e.ariaLabel ?? e.textContent);
     });
     expect(unreachable).toEqual([]);
-    const clipped = await page.evaluate(() => [...document.querySelectorAll('header, .stats, .staff, #build button, #build small, #economy .setting')]
+    const clipped = await page.evaluate(() => [...document.querySelectorAll('header, .stats, .staff, #details .bar, #build button, #build small, #economy .setting')]
       .filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.textContent));
     expect(clipped).toEqual([]);
     await page.screenshot({ path: `test-results/stall-${width}.png` });
@@ -177,5 +183,57 @@ test('a stalled colony names its problems, their causes and where to act', async
   await page.mouse.click(site.x, site.y);
   await expect(page.locator('#inspector')).toContainText('no builders');
   await page.screenshot({ path: 'test-results/site.png' });
+
+  // History combines repeats and can be filtered.
+  await page.getByRole('button', { name: 'History' }).click();
+  await page.getByRole('button', { name: 'Problems', exact: true }).click();
+  await expect(page.locator('#log')).toContainText('Construction halted: no builders');
+  await expect(page.locator('#log')).not.toContainText('Farm');
+  await page.getByRole('button', { name: 'Resources' }).click();
+  await expect(page.locator('#reports')).toContainText('none left');
+  await page.screenshot({ path: 'test-results/resources.png' });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#reports')).toBeHidden();
+
+  // A colonist is explained in words, with the scores available on request.
+  const home = await tile(page, 16.6, 11);
+  await page.mouse.click(home.x, home.y);
+  await expect(page.locator('#inspector')).toContainText('each out of 100');
+  await page.getByText('Show calculation').click();
+  await expect(page.locator('#options')).toContainText(/farm [12]/);
+  await expect(page.locator('#options')).not.toContainText('-0.0');
+  const plain = await page.locator('#map').screenshot();
+  await page.locator('#options button', { hasText: 'farm' }).first().hover();
+  await page.clock.runFor(100);
+  expect((await page.locator('#map').screenshot()).equals(plain)).toBe(false);
+  await page.screenshot({ path: 'test-results/colonist.png' });
+  expect(errors).toEqual([]);
+});
+
+test('time waits for the introduction, and help pauses and resumes', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await page.goto('/?seed=1');
+  const clock = page.locator('#clock');
+  await expect(page.getByRole('dialog', { name: 'Alien Colony' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/intro.png' });
+  await page.waitForTimeout(500);
+  await expect(clock).toHaveText('Day 1, 00:00');
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.locator('#message')).toContainText('Paused');
+  await page.waitForTimeout(300);
+  await expect(clock).toHaveText('Day 1, 00:00');
+
+  await page.getByRole('button', { name: '3×' }).click();
+  await expect(clock).not.toHaveText('Day 1, 00:00');
+  await page.getByRole('button', { name: 'Help' }).click();
+  const held = await clock.textContent();
+  await page.waitForTimeout(300);
+  await expect(clock).toHaveText(held!);
+  await page.getByRole('dialog').getByRole('button', { name: /Start the colony|Back to the game/ }).click();
+  await expect(clock).not.toHaveText(held!);
+  await expect(page.getByRole('button', { name: '3×' })).toHaveAttribute('aria-pressed', 'true');
   expect(errors).toEqual([]);
 });

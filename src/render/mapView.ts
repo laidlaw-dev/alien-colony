@@ -24,6 +24,8 @@ export class MapView {
   placing: BuildingType | null = null;
   selection: Selection = null;
   showTraffic = false;
+  /** Building pointed out by the interface. */
+  highlight: number | null = null;
 
   private readonly world = new Container();
   private readonly roads = new Graphics();
@@ -165,6 +167,9 @@ export class MapView {
       g.roundRect(x + 2, y + 2, size - 4, size - 4, 5)
         .fill({ color: COLOURS[b.type], alpha: b.status === 'active' ? 1 : 0.3 })
         .stroke({ width: selected ? 3 : 1.5, color: selected ? 0xffffff : COLOURS[b.type] });
+      if (b.id === this.highlight) {
+        g.roundRect(x - 3, y - 3, size + 6, size + 6, 8).stroke({ width: 3, color: 0xffc07a });
+      }
       if (b.status !== 'active') {
         const done = Math.min(1, b.labourDone / BUILDINGS[b.type].labour);
         g.rect(x + 6, y + size - 10, size - 12, 4).fill(0x000000);

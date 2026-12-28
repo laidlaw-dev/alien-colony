@@ -3,6 +3,7 @@ import { MapView } from './render/mapView.ts';
 import { BUILDINGS } from './sim/config.ts';
 import { cancelSite, createColony, placeBuilding, setPrice, setWage, step } from './sim/simulation.ts';
 import { Hud, type HudView } from './ui/hud.ts';
+import { Intro } from './ui/intro.ts';
 
 /** Simulated minutes per real second at 1x speed. */
 const MINUTES_PER_SECOND = 10;
@@ -14,7 +15,7 @@ async function start(): Promise<void> {
   const param = new URLSearchParams(location.search).get('seed');
   const seed = param !== null && Number.isFinite(Number(param)) ? Number(param) : Date.now();
   const state = createColony(seed);
-  const view: HudView = { speed: 1, tool: null, selection: null, traffic: false, message: '' };
+  const view: HudView = { speed: 0, tool: null, selection: null, traffic: false, message: '' };
 
   const selectTool = (tool: HudView['tool']) => {
     view.tool = tool;
@@ -45,8 +46,15 @@ async function start(): Promise<void> {
     onWage(occupation, wage) { setWage(state, occupation, wage); hud.refresh(view); },
     onPrice(good, price) { setPrice(state, good, price); hud.refresh(view); },
     onTraffic(show) { view.traffic = show; map.showTraffic = show; hud.refresh(view); },
+    onHighlight(id) { map.highlight = id; },
+    onHelp() { resume = view.speed || resume; view.speed = 0; hud.refresh(view); intro.show(); },
     onCancelSite(id) { cancelSite(state, id); hud.refresh(view); },
   });
+  /** Speed to return to when the introduction or help closes. */
+  let resume = 1;
+  const intro = new Intro((run) => { if (run) view.speed = resume; hud.refresh(view); });
+  intro.show();
+
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (view.tool) selectTool(null);

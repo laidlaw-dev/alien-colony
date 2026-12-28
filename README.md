@@ -11,7 +11,7 @@ npm run headless -- 60 1 active   # balance probe: days, seed, passive|active, [
 ```
 
 You place buildings and set wages and prices; colonists decide everything else. Click a
-colonist to see the options they weighed. Early on, watch savings: people with
+colonist to see why they made their latest choice. Early on, watch savings: people with
 plenty of credits stop working, so give them somewhere to spend. Sales are the
 treasury's only income, so if you raise wages, raise prices too. Roads appear by
 themselves where people walk most; **Show traffic** reveals where that is.

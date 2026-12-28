@@ -6,15 +6,17 @@ import { averageHappiness, immigrationBlockers } from '../sim/immigration.ts';
 import { roadBlocker } from '../sim/roads.ts';
 import {
   BUILDING_TYPES, GOODS, OCCUPATIONS, RESOURCES,
-  type BuildingType, type Colonist, type ColonyState, type Good, type Ledger, type Occupation, type Plan,
+  type BuildingType, type Colonist, type ColonyState, type Good, type Ledger, type Occupation, type Resource,
 } from '../sim/types.ts';
 import type { Selection } from '../render/mapView.ts';
 import {
-  activity, buildingStatus, income, ProblemTracker, savings, shortSite, staffing, treasuryDaysLeft,
+  activity, buildingStatus, dailyChange, daysLeft, duration, income, ProblemTracker, savings, shortSite, staffing,
   type Problem, type Target,
 } from './advice.ts';
 import { stepper, type Stepper } from './controls.ts';
 import { el } from './dom.ts';
+import { describeItem, History, type Importance } from './history.ts';
+import { buildingName, doing, placeName, Reasons } from './reasons.ts';
 
 export const SPEEDS = [0, 1, 3, 10] as const;
 
@@ -26,6 +28,9 @@ export interface HudHandlers {
   onCancelSite(id: number): void;
   onSelect(selection: Selection): void;
   onTraffic(show: boolean): void;
+  /** Point out a building on the map, or stop. */
+  onHighlight(id: number | null): void;
+  onHelp(): void;
 }
 
 export interface HudView {
@@ -45,6 +50,12 @@ const REPORTS = {
   problems: 'Problems', history: 'History', treasury: 'Treasury', resources: 'Resources', growth: 'Growth and roads',
 } as const;
 type Report = keyof typeof REPORTS;
+
+const FILTERS: Record<Importance | 'all', string> = {
+  all: 'Everything', problem: 'Problems', progress: 'Progress', routine: 'Routine',
+};
+
+const signed = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(Math.round(n))}`;
 
 /** Problems named in the alert row; the rest are one click away. */
 const ALERTS_SHOWN = 2;
@@ -67,7 +78,8 @@ const byId = (id: string) => document.querySelector<HTMLElement>(`#${id}`)!;
 
 /** The DOM interface. Controls are built once; only readouts are refreshed. */
 export class Hud {
-  private readonly stats = el('div', { className: 'stats' });
+  private readonly time = el('b', { id: 'clock' });
+  private readonly stats = new Map<string, Record<'root' | 'value' | 'trend' | 'note', HTMLElement>>();
   private readonly speedButtons: HTMLButtonElement[];
   private readonly tools = new Map<BuildingType, HTMLButtonElement>();
   private readonly wageRows = new Map<Occupation, { control: Stepper; staff: HTMLElement }>();
@@ -82,6 +94,10 @@ export class Hud {
   private readonly traffic: HTMLButtonElement;
   private readonly detailsTitle = el('h2');
   private readonly inspector = el('div', { id: 'inspector' });
+  private readonly options = el('div', { id: 'options' });
+  private readonly calculation = el('details', {}, el('summary', { textContent: 'Show calculation' }),
+    el('p', { className: 'muted', textContent: 'Benefit per hour of each option when they last decided. The highest wins. Point at one to see it on the map.' }),
+    this.options);
   private readonly cancel: HTMLButtonElement;
   private readonly deselect: HTMLButtonElement;
 
@@ -91,6 +107,8 @@ export class Hud {
   private readonly reportButtons = new Map<Report, HTMLButtonElement>();
   private readonly problemList = el('div', { id: 'problems' });
   private readonly noProblems = el('p', { className: 'muted', textContent: 'No current problems.' });
+  private readonly filterButtons = new Map<Importance | 'all', HTMLButtonElement>();
+  private filter: Importance | 'all' = 'all';
   private readonly logList = el('ul', { id: 'log' });
   private readonly ledger = el('table', { id: 'ledger' });
   private readonly outlook = el('p', { id: 'outlook' });
@@ -100,6 +118,8 @@ export class Hud {
   private readonly latest = el('span', { id: 'latest' });
 
   private readonly drawn = new WeakMap<HTMLElement, string>();
+  private readonly history = new History();
+  private readonly reasons = new Reasons();
   private readonly tracker = new ProblemTracker();
   private problems: Problem[] = [];
   private report: Report | null = null;
@@ -111,7 +131,7 @@ export class Hud {
     this.handlers = handlers;
     this.speedButtons = SPEEDS.map((n) =>
       el('button', { textContent: n ? `${n}×` : 'Pause', onclick: () => handlers.onSpeed(n) }));
-    byId('topbar').append(this.stats, el('div', { className: 'speeds' }, ...this.speedButtons));
+    byId('topbar').append(this.buildStats(), el('div', { className: 'speeds' }, ...this.speedButtons));
 
     this.allProblems = el('button', { onclick: () => this.toggleReport('problems') });
     byId('alerts').append(this.calm, this.alerts, this.allProblems, this.announcer);
@@ -153,7 +173,8 @@ export class Hud {
     });
     this.deselect = el('button', { textContent: '×', ariaLabel: 'Clear selection', onclick: () => handlers.onSelect(null) });
     byId('details').append(
-      el('div', { className: 'bar' }, this.detailsTitle, this.cancel, this.deselect), this.inspector);
+      el('div', { className: 'bar' }, this.detailsTitle, this.cancel, this.deselect),
+      el('div', { className: 'scroll' }, this.inspector, this.calculation));
 
     this.traffic = el('button', {
       textContent: 'Show traffic',
@@ -163,7 +184,7 @@ export class Hud {
 
     this.pages = {
       problems: el('div', {}, this.noProblems, this.problemList),
-      history: el('div', {}, this.logList),
+      history: el('div', {}, this.buildFilters(), this.logList),
       treasury: el('div', {}, this.ledger, this.outlook),
       resources: el('div', {}, this.flows),
       growth: el('div', {}, el('h3', { textContent: 'Immigration' }), this.migration,
@@ -177,8 +198,30 @@ export class Hud {
         : el('button', { textContent: REPORTS[report], onclick: () => this.toggleReport(report) }));
     }
     byId('footer').append(this.latest, el('div', { className: 'report-buttons' },
-      ...[...this.reportButtons.values()].filter((b) => b !== this.allProblems)));
+      ...[...this.reportButtons.values()].filter((b) => b !== this.allProblems),
+      el('button', { textContent: 'Help', onclick: () => handlers.onHelp() })));
     this.openReport(null);
+  }
+
+  private buildStats(): HTMLElement {
+    const names = ['Treasury', 'Oxygen', 'Food', 'Minerals', 'Colonists', 'Happiness'];
+    for (const name of names) {
+      const value = el('b');
+      const trend = el('small', { className: 'trend' });
+      const note = el('small', { className: 'roomy' });
+      this.stats.set(name, { root: el('span', { className: 'stat' }, `${name} `, value, note, trend,
+        el('small', { className: 'trend wide', textContent: '/day', hidden: true })), value, trend, note });
+    }
+    return el('div', { className: 'stats' }, this.time, ...[...this.stats.values()].map((o) => o.root));
+  }
+
+  private buildFilters(): HTMLElement {
+    for (const key of Object.keys(FILTERS) as (Importance | 'all')[]) {
+      this.filterButtons.set(key, el('button', {
+        textContent: FILTERS[key], onclick: () => { this.filter = key; this.refreshHistory(); },
+      }));
+    }
+    return el('div', { className: 'filters', role: 'group', ariaLabel: 'Show in history' }, ...this.filterButtons.values());
   }
 
   closeReports(): void { this.openReport(null); }
@@ -236,12 +279,15 @@ export class Hud {
   refresh(view: HudView): void {
     const s = this.state;
     this.problems = this.tracker.update(s);
+    this.history.update(s, this.problems);
+    this.reasons.update(s);
     this.refreshStats();
     this.refreshAlerts();
     SPEEDS.forEach((speed, i) => this.speedButtons[i]!.setAttribute('aria-pressed', String(speed === view.speed)));
     for (const [type, button] of this.tools) button.setAttribute('aria-pressed', String(type === view.tool));
-    setText(this.message, view.message);
-    this.message.hidden = !view.message;
+    const message = view.message || (view.speed === 0 ? 'Paused. Choose a speed to let time run.' : '');
+    setText(this.message, message);
+    this.message.hidden = !message;
     this.traffic.setAttribute('aria-pressed', String(view.traffic));
 
     for (const [o, { control, staff }] of this.wageRows) {
@@ -259,19 +305,79 @@ export class Hud {
   private refreshStats(): void {
     const s = this.state;
     const wrong = (id: Problem['id']) => this.problems.some((p) => p.id === id);
-    const items: [label: string, value: string, low?: boolean, note?: string][] = [
-      ['Treasury', s.treasury.toFixed(0), wrong('treasury')],
-      ['Oxygen', s.stock.oxygen.toFixed(0), wrong('oxygen'), ` / ${storageLimit(s, 'oxygen')}`],
-      ['Food', s.stock.food.toFixed(0), wrong('food'), ` / ${storageLimit(s, 'food')}`],
-      ['Minerals', s.stock.minerals.toFixed(0), !!shortSite(s), ` / ${storageLimit(s, 'minerals')}`],
-      ['Colonists', String(s.colonists.length), false, ` (${totalFreeBeds(s)} free beds)`],
-      ['Happiness', averageHappiness(s).toFixed(0), wrong('happiness')],
-    ];
-    this.draw(this.stats, clock(s.minute) + JSON.stringify(items), () => [
-      el('b', { id: 'clock', textContent: clock(s.minute) }),
-      ...items.map(([label, value, low, note = '']) => el('span', { className: low ? 'stat low' : 'stat' },
-        `${label} `, el('b', { textContent: value + (low ? ' !' : '') }), el('small', { textContent: note }))),
-    ]);
+    const show = (name: string, amount: number, low: boolean, note: string, title = '', trend = '') => {
+      const nodes = this.stats.get(name)!;
+      nodes.root.classList.toggle('low', low);
+      if (nodes.root.title !== title) nodes.root.title = title;
+      setText(nodes.value, amount.toFixed(0) + (low ? ' !' : ''));
+      setText(nodes.note, note);
+      setText(nodes.trend, trend);
+      (nodes.trend.nextElementSibling as HTMLElement).hidden = !/\d/.test(trend);
+    };
+    const stock = (name: string, of: Resource | 'treasury', amount: number, low: boolean) => {
+      const change = dailyChange(s, of);
+      const left = daysLeft(s, of);
+      const limit = of === 'treasury' ? null : storageLimit(s, of);
+      show(name, amount, low, limit === null ? '' : ` / ${limit}`,
+        [limit === null ? 'Credits held by the colony.' : `Storage for ${limit}.`,
+          change === null ? 'Too early to see a trend.' : `Changing by ${signed(change)} a day, averaged over today and yesterday.`,
+          left === null || amount < 1 ? '' : `Lasts ${duration(left)} at that rate.`].join(' ').trim(),
+        change === null ? '' : Math.round(change) === 0 ? ' steady' : ` ${signed(change)}`);
+    };
+    setText(this.time, clock(s.minute));
+    stock('Treasury', 'treasury', s.treasury, wrong('treasury'));
+    stock('Oxygen', 'oxygen', s.stock.oxygen, wrong('oxygen'));
+    stock('Food', 'food', s.stock.food, wrong('food'));
+    stock('Minerals', 'minerals', s.stock.minerals, !!shortSite(s));
+    const beds = totalFreeBeds(s);
+    show('Colonists', s.colonists.length, false, ` (${beds} free beds)`, `${beds} free beds.`);
+    show('Happiness', averageHappiness(s), wrong('happiness'), ' / 100',
+      `Average, out of 100. Newcomers need at least ${IMMIGRATION.minHappiness}.`);
+  }
+
+  private refreshHistory(): void {
+    const { items } = this.history;
+    const newest = items[items.length - 1];
+    setText(this.latest, newest ? `Latest: ${describeItem(newest)} ${clock(newest.last)}` : '');
+    for (const [key, button] of this.filterButtons) button.setAttribute('aria-pressed', String(key === this.filter));
+    this.draw(this.logList, `${this.filter} ${items.length} ${newest?.last} ${newest?.text} ${newest?.count}`, () => {
+      const shown = items.filter((i) => this.filter === 'all' || i.importance === this.filter).reverse();
+      return shown.length ? shown.map((i) => el('li', { className: `is-${i.importance}` },
+        el('span', { textContent: clock(i.last) }), el('span', { textContent: (i.importance === 'problem' ? '! ' : '') + describeItem(i) })))
+        : [el('li', { textContent: 'Nothing yet.' })];
+    });
+  }
+
+  /** Option buttons are reused, so pointing at one is not interrupted by a refresh. */
+  private refreshCalculation(c: Colonist | undefined): void {
+    const s = this.state;
+    const considered = c?.considered ?? [];
+    this.calculation.hidden = considered.length === 0;
+    while (this.options.children.length < considered.length) {
+      const index = this.options.children.length;
+      const target = () => Number((this.options.children[index] as HTMLButtonElement).value) || null;
+      const button = el('button', { onclick: () => {
+        const id = target();
+        if (buildingById(s, id)) this.handlers.onSelect({ kind: 'building', id: id! });
+      } }, el('span'), el('b'));
+      button.addEventListener('pointerenter', () => this.handlers.onHighlight(target()));
+      button.addEventListener('pointerleave', () => this.handlers.onHighlight(null));
+      button.addEventListener('focus', () => this.handlers.onHighlight(target()));
+      button.addEventListener('blur', () => this.handlers.onHighlight(null));
+      this.options.append(button);
+    }
+    if (!considered.length) this.handlers.onHighlight(null);
+    [...this.options.children].forEach((child, i) => {
+      const button = child as HTMLButtonElement;
+      const p = considered[i];
+      button.hidden = !p;
+      if (!p) return;
+      button.value = String(p.placeId ?? '');
+      const verb = { work: 'Work', eat: 'Eat', play: 'Relax', rest: 'Rest' }[p.kind];
+      setText(button.children[0] as HTMLElement, `${verb} at ${placeName(s, p.placeId)}`);
+      // Adding zero turns a rounded "-0.0" into "0.0".
+      setText(button.children[1] as HTMLElement, (Math.round(p.score * 10) / 10 + 0).toFixed(1));
+    });
   }
 
   private refreshAlerts(): void {
@@ -290,6 +396,7 @@ export class Hud {
     const s = this.state;
     const colonist = selection?.kind === 'colonist' ? s.colonists.find((c) => c.id === selection.id) : undefined;
     const building = selection?.kind === 'building' ? buildingById(s, selection.id) : undefined;
+    this.refreshCalculation(colonist);
     const [title, ...lines] = colonist ? this.describeColonist(colonist)
       : building ? this.describeBuilding(building.id) : this.describeColony();
     setText(this.detailsTitle, title!);
@@ -301,10 +408,7 @@ export class Hud {
 
   private refreshReports(): void {
     const s = this.state;
-    const newest = s.log[s.log.length - 1];
-    setText(this.latest, newest ? `Latest: ${newest.text} (${clock(newest.minute)})` : '');
-    this.draw(this.logList, `${s.log.length} ${newest?.minute} ${newest?.text}`, () =>
-      s.log.slice().reverse().map((e) => el('li', { textContent: `${clock(e.minute)}: ${e.text}` })));
+    this.refreshHistory();
 
     const works = s.roadworks;
     const blocker = roadBlocker(s);
@@ -314,9 +418,14 @@ export class Hud {
     setText(this.migration, this.immigration());
 
     this.drawTable(this.flows, [
-      ['Made / used', 'Today', 'Yesterday'],
-      ...RESOURCES.map((r) => [r, ...[s.today, s.yesterday].map(
-        (day) => `${day[r].produced.toFixed(0)} / ${day[r].used.toFixed(0)}`)]),
+      ['', 'In stock', 'Change a day', 'Lasts', 'Made / used today', 'Yesterday'],
+      ...RESOURCES.map((r) => {
+        const change = dailyChange(s, r);
+        const left = daysLeft(s, r);
+        return [r[0]!.toUpperCase() + r.slice(1), `${s.stock[r].toFixed(0)} of ${storageLimit(s, r)}`,
+          change === null ? 'too early' : signed(change), s.stock[r] < 1 ? 'none left' : left === null ? '' : duration(left),
+          ...[s.today, s.yesterday].map((day) => `${day[r].produced.toFixed(0)} / ${day[r].used.toFixed(0)}`)];
+      }),
     ]);
 
     const line = (label: string, value: (l: Ledger) => number) =>
@@ -329,10 +438,10 @@ export class Hud {
       line('Net', (l) => income(l) - l.wages),
     ]);
     const problem = this.problems.find((p) => p.id === 'treasury');
-    const days = treasuryDaysLeft(s);
+    const days = daysLeft(s, 'treasury');
     setText(this.outlook, `Colonists hold ${savings(s).toFixed(0)} credits in savings. ` + (problem
       ? `${problem.title}. ${problem.cause}`
-      : days !== null && days <= 30 ? `At the recent rate the treasury lasts about ${Math.round(days)} days.` : ''));
+      : days !== null && days <= 30 ? `At the recent rate the treasury lasts ${duration(days)}.` : ''));
     this.outlook.className = problem ? 'warning' : '';
   }
 
@@ -353,7 +462,7 @@ export class Hud {
     return [
       'Colony',
       `Colonists now: ${activity(s)}`,
-      `Savings average ${(savings(s) / Math.max(1, s.colonists.length)).toFixed(0)} credits each.`,
+      `Savings average ${(savings(s) / Math.max(1, s.colonists.length)).toFixed(0)} credits each. The more they have, the less a wage tempts them.`,
       `Immigration. ${this.immigration()}`,
       'Click a colonist or building on the map for details.',
     ];
@@ -363,7 +472,7 @@ export class Hud {
     const s = this.state;
     const b = buildingById(s, id)!;
     const spec = BUILDINGS[b.type];
-    const lines = [spec.label, ...buildingStatus(s, b)];
+    const lines = [buildingName(s, b), ...buildingStatus(s, b)];
     if (b.type === 'mine') lines.push(`Ore coverage: ${b.yield * 100}%.`);
     if (b.status === 'active') {
       if (b.type === 'habitat') lines.push(`Beds free: ${freeBeds(s, b)} of ${spec.capacity}.`);
@@ -373,18 +482,11 @@ export class Hud {
   }
 
   private describeColonist(c: Colonist): string[] {
-    const name = (p: Plan) => {
-      const b = buildingById(this.state, p.placeId);
-      const place = b ? BUILDINGS[b.type].label.toLowerCase()
-        : p.kind === 'work' ? 'roadworks' : 'open ground';
-      return `${p.kind} at ${place}${p.survival ? ' (to end the shortage)' : ''}`;
-    };
     return [
       c.name + (c.homeId === null ? ' (homeless)' : ''),
-      `Energy ${c.energy.toFixed(0)}, leisure ${c.leisure.toFixed(0)}, happiness ${c.happiness.toFixed(0)}, ${c.credits.toFixed(0)} credits`,
-      c.plan ? `${c.phase === 'travel' ? 'Travelling to' : 'Now:'} ${name(c.plan)}` : 'Deciding what to do',
-      ...(c.considered.length ? ['Options weighed at last decision (benefit per hour):'] : []),
-      ...c.considered.map((p) => `${p.score.toFixed(1)}  ${name(p)}`),
+      `${doing(this.state, c)} ${this.reasons.of(c)}`.trim(),
+      `Energy ${c.energy.toFixed(0)}, leisure ${c.leisure.toFixed(0)} and happiness ${c.happiness.toFixed(0)}, each out of 100.`,
+      `Savings: ${c.credits.toFixed(0)} credits.`,
     ];
   }
 }

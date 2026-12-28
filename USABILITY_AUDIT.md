@@ -2,7 +2,8 @@
 
 Audited 2026-12-28 at commit `c9d4aca`. The findings describe the game as it was then.
 
-**Status:** structure approved 2026-12-28. Stages 1 and 2 are implemented; stages 3 to 5 are not started.
+**Status:** structure approved 2026-12-28. Stages 1 to 3 are implemented, with the introduction, legend
+and paused start from stage 5. Stage 4 and the rest of stage 5 are not started.
 
 ## Executive summary
 
@@ -368,7 +369,7 @@ confirm that with the existing determinism tests, and ask you first.
 1. **Overall structure: approved 2026-12-28.**
 2. **Minimum size: answered 2026-12-28.** The target is desktops and laptops; phones and other small screens need not be
    supported. I will use 1024×640 as the working minimum.
-3. **Should the game start paused** with an introduction? I recommend it. It changes the opening, not the mechanics.
+3. **Starting paused with an introduction: approved 2026-12-28.**
 
 One matter is outside this audit: the standard opening stalls at default wages. Better explanation will make that
 understandable, but whether a first colony should stall so readily is a balance question, and I have not changed it.

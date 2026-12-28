@@ -2,8 +2,9 @@
 
 ## Current state (session 3, 2026-12-28)
 
-Milestones 1 and 2 are complete. Stages 1 (layout and controls) and 2 (alerts and causes) of the plan in
-USABILITY_AUDIT.md are done, approved by the owner on 2026-12-28. Stages 3 to 5 are not started.
+Milestones 1 and 2 are complete. Stages 1 (layout and controls), 2 (alerts and causes) and 3
+(trends, reasons, history) of the plan in USABILITY_AUDIT.md are done, as is the paused start with an introduction and
+Help button from stage 5. All were approved by the owner on 2026-12-28. Stage 4 and the rest of stage 5 are not started.
 
 ### Implemented and verified by automated tests
 
@@ -21,6 +22,10 @@ USABILITY_AUDIT.md are done, approved by the owner on 2026-12-28. Stages 3 to 5 
   a treasury drained by wages (3 seeds); overcharging lowers happiness.
 - Problems and causes: the audit's stalled opening, overspending on day 1, no false treasury alarm at default wages
   (seed 1), ordering, delay and clearing; explanations never alter the colony.
+- Trends match actual stock changes; colonists' reasons name the deciding factor; history combines repeated shortages
+  over 25 days without losing any (seed 1).
+- In Chrome: introduction holds time still, Help pauses and resumes at the same speed, history filters, the calculation
+  behind a colonist's choice and its map highlight.
 - In Chrome: exact, stepped and held wage and price changes; alerts leading to the right wage; every control visible,
   reachable and unclipped at 1024x640, 1280x800, 1366x768 and 1920x1080 with a report open.
 - In Chrome: price control and treasury table, pause, invalid and valid placement, building inspection, wage control, a farm built by
@@ -44,7 +49,8 @@ Resource transport (stock is colony-wide), spending priorities, emigration, save
   (seed 1, farm-only opening; session 1 code does the same). Alerts now explain this. Meals at 20 credits prevented it
   over 90 days with nothing built (seed 1); other openings are untested.
 - A neglected colony may never build roads, because minerals stay at the reserve. The Growth and roads report says so.
-- Repeated oxygen messages can push everything else out of the event list.
+- The standard opening still stalls, with repeated food and oxygen shortages over 30 days (seed 1), even at wage 8 and
+  prices of 16 and 13. The interface now explains it; whether the balance should change is the owner's decision.
 - Subsistence colonies report happiness near 70, which looks too content for people with no reserves.
 - Wages well above the default drain the treasury quickly unless prices rise too. This is intended pressure.
 - Habitation is only useful for growth; colonists never move to a closer home.
@@ -68,13 +74,13 @@ independent and can be run at the same time; the browser tests make their own bu
 Last run 2026-12-28, end of session 3:
 
 - Type check and production build: passed.
-- Simulation and advice tests: 53 of 53 passed.
-- Browser tests: 4 of 4 passed.
+- Simulation and interface logic tests: 58 of 58 passed.
+- Browser tests: 5 of 5 passed.
 
 ## Recommended next task
 
-Ask the owner to try the new layout, then seek approval for audit stage 3 (trends, plain-language colonist reasons,
-combined history). Whether the game should start paused is still unanswered. After the audit work comes:
+Seek approval for audit stage 4 (placement preview facts, feedback at the pointer, site appearance, selection help), then
+the rest of stage 5 (shortcuts, non-colour cues, reload warning). After the audit work comes:
 
 Milestone 3 (resource transport), in this order:
 

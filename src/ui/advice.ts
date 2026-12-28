@@ -3,9 +3,10 @@
  * Reasons come from the scoring colonists themselves use (`evaluateOptions`), never from separate rules.
  */
 import { committed, jobAt, storageLimit } from '../sim/buildings.ts';
-import { BUILDER_SLOTS, BUILDINGS, COLONIST, IMMIGRATION, MINUTES_PER_DAY, ROADS, START } from '../sim/config.ts';
+import { BUILDER_SLOTS, BUILDINGS, COLONIST, IMMIGRATION, MINUTES_PER_DAY, ROADS } from '../sim/config.ts';
 import { evaluateOptions } from '../sim/decisions.ts';
 import { averageHappiness } from '../sim/immigration.ts';
+import { buildingName, poorer } from './reasons.ts';
 import type { ActionKind, Building, ColonyState, Ledger, Occupation, Resource } from '../sim/types.ts';
 
 export type Target =
@@ -39,12 +40,25 @@ const ordinal = (n: number) => ['first', 'second', 'third'][n - 1] ?? `number ${
 export const income = (l: Ledger) => l.sales.meal + l.sales.entertainment;
 export const savings = (s: ColonyState) => s.colonists.reduce((n, c) => n + c.credits, 0);
 
-/** Days until the treasury is empty, averaged over today and yesterday; null if it is not shrinking. */
-export function treasuryDaysLeft(s: ColonyState): number | null {
+/** Net change per day, averaged over today and yesterday; null until there is enough to judge by. */
+export function dailyChange(s: ColonyState, of: Resource | 'treasury'): number | null {
   if (s.minute < FORECAST_AFTER) return null;
   const minutes = (s.minute % MINUTES_PER_DAY) + (s.minute >= MINUTES_PER_DAY ? MINUTES_PER_DAY : 0);
-  const loss = [s.ledgerToday, s.ledgerYesterday].reduce((n, l) => n + l.wages - income(l), 0);
-  return loss > 0 ? s.treasury / ((loss / minutes) * MINUTES_PER_DAY) : null;
+  const net = of === 'treasury'
+    ? [s.ledgerToday, s.ledgerYesterday].reduce((n, l) => n + income(l) - l.wages, 0)
+    : [s.today, s.yesterday].reduce((n, day) => n + day[of].produced - day[of].used, 0);
+  return (net / minutes) * MINUTES_PER_DAY;
+}
+
+/** Days until it runs out at the recent rate; null if it is not falling. */
+export function daysLeft(s: ColonyState, of: Resource | 'treasury'): number | null {
+  const change = dailyChange(s, of);
+  // Changes that round to nothing are not a trend.
+  return change !== null && change <= -0.5 ? (of === 'treasury' ? s.treasury : s.stock[of]) / -change : null;
+}
+
+export function duration(days: number): string {
+  return days < 1 ? `about ${plural(Math.max(1, Math.round(days * 24)), 'hour')}` : `about ${plural(Math.round(days), 'day')}`;
 }
 
 const treasuryEmpty = (s: ColonyState) => s.treasury < Math.max(...Object.values(s.wages)) * COLONIST.payCoverHours;
@@ -70,8 +84,7 @@ export function whyUnstaffed(s: ColonyState, placeId: number, occupation: Occupa
     }
     idle[best.kind]++;
     // Would they work here if they had only a newcomer's savings?
-    const poorer = evaluateOptions(s, { ...c, credits: Math.min(c.credits, START.colonistCredits) });
-    if (poorer.find((o) => o.kind !== 'work' || o.placeId === placeId)?.kind === 'work') saved++;
+    if (evaluateOptions(s, poorer(c)).find((o) => o.kind !== 'work' || o.placeId === placeId)?.kind === 'work') saved++;
   }
   const resting = idle.rest + idle.eat + idle.play;
   if (willing) return `${plural(willing, 'colonist')} would take the job after finishing what they are doing.`;
@@ -127,16 +140,16 @@ export function currentProblems(s: ColonyState): Problem[] {
       title: out ? 'Food has run out' : `Only ${plural(Math.floor(s.stock.food), 'meal')} left`,
     });
   }
-  const daysLeft = treasuryDaysLeft(s);
+  const funds = daysLeft(s, 'treasury');
   if (treasuryEmpty(s)) {
     found.push({
       id: 'treasury', urgent: true, delay: 0, target: { kind: 'treasury' }, title: 'Treasury cannot cover wages',
       cause: `Colonists hold ${Math.round(savings(s))} credits. Raise prices or lower wages.`,
     });
-  } else if (daysLeft !== null && daysLeft < TREASURY_WARNING_DAYS) {
+  } else if (funds !== null && funds < TREASURY_WARNING_DAYS) {
     found.push({
       id: 'treasury', urgent: false, delay: 0, target: { kind: 'treasury' },
-      title: daysLeft < 1 ? 'Treasury empty within a day' : `Treasury empty in about ${plural(Math.round(daysLeft), 'day')}`,
+      title: `Treasury empty in ${duration(funds)}`,
       cause: 'Wages cost more than sales bring in.',
     });
   }
@@ -153,7 +166,7 @@ export function currentProblems(s: ColonyState): Problem[] {
     if (!staff) {
       found.push({
         id: 'minerals', urgent: false, delay: STAFFING_DELAY, cause, target,
-        title: `${BUILDINGS[waiting.type].label} is waiting for minerals`,
+        title: `${buildingName(s, waiting)} is waiting for minerals`,
       });
     }
   }
